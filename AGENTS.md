@@ -76,7 +76,7 @@ See existing examples under `src/components/Auth/`.
 ## Prisma (Prisma 7, custom output)
 
 - Generator: `provider = "prisma-client"`, `output = "../generated/prisma"`. This is the Prisma 7 generator, **not** `prisma-client-js`.
-- Import the client as `import { PrismaClient } from "@generated/prisma/client"`. There is no `@prisma/client` import surface in this repo.
+- Import the client as `import { PrismaClient } from "@generated/prisma/client"`. App code never imports `@prisma/client` directly, but that package must stay in `dependencies` pinned to the same version as `prisma`: the generated files import `@prisma/client/runtime/client` and `@prisma/client/runtime/index-browser`. `prisma generate` succeeds silently without it, then `next build` fails with `Module not found: Can't resolve '@prisma/client/runtime/client'`.
 - `prisma/schema.prisma` has **no** `datasource.url` line. The URL comes from `prisma.config.ts` via `env("DIRECT_URL")` (loaded with `dotenv/config`). Do not add it back inline.
 - `src/lib/database/dbClient.ts` is a `globalThis` singleton (HMR-safe) wired to `PrismaNeon` (takes `{ connectionString }`). Do not instantiate `PrismaClient` elsewhere; import from this file.
 - `serverEnv.DATABASE_URL` is Zod-validated to start with `postgresql://` (`src/lib/env/serverEnv.ts`). A non-`postgresql://` URL throws at boot.

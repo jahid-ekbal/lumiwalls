@@ -4,7 +4,7 @@
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
-  runtime  = "nodejs"
+  // runtime  = "nodejs"
 }
 
 datasource db {
@@ -56,7 +56,7 @@ model User {
 
   bio       String?
   location  String?
-  handle    String?  @unique
+  handle    String? @unique
   bannerUrl String?
 
   wallpapers         Wallpaper[]         @relation("UploaderWallpapers")
@@ -201,7 +201,7 @@ model Wallpaper {
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   uploaderId String
-  uploader   User     @relation("UploaderWallpapers", fields: [uploaderId], references: [id], onDelete: Cascade)
+  uploader   User   @relation("UploaderWallpapers", fields: [uploaderId], references: [id], onDelete: Cascade)
 
   tags            WallpaperTag[]
   favorites       Favorite[]          @relation("WallpaperFavorites")
