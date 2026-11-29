@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "generated/**",
+    // Vendored AI skill assets (includes a minified third-party bundle).
+    ".github/skills/**",
   ]),
 ]);
 

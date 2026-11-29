@@ -2,7 +2,9 @@
 
 import EmptyState from "@/components/UI/EmptyState";
 import PageHeader from "@/components/UI/PageHeader";
-import StatusBadge, { deriveWallpaperStatus } from "@/components/UI/StatusBadge";
+import StatusBadge, {
+  deriveWallpaperStatus,
+} from "@/components/UI/StatusBadge";
 import {
   Alert,
   AlertDescription,
@@ -124,6 +126,9 @@ const deleteConfirmSchema = z.object({
   emailInput: z.string().trim().min(1, { error: "Type the user email" }),
 });
 
+const banExpiryDate = (days: string) =>
+  new Date(Date.now() + Number(days) * 24 * 60 * 60 * 1000);
+
 const UserDetailClient = ({
   user,
   wallpapers,
@@ -145,8 +150,7 @@ const UserDetailClient = ({
   const canBan = !isSelf && !isProtected && user.role !== "admin";
   const canDelete = !isSelf && !isProtected;
   const canResetPassword = !isSelf && !isProtected;
-  const hasActions =
-    canChangeRole || canBan || canDelete || canResetPassword;
+  const hasActions = canChangeRole || canBan || canDelete || canResetPassword;
 
   const banForm = useForm({
     resolver: zodResolver(banFormSchema),
@@ -166,7 +170,7 @@ const UserDetailClient = ({
     }
     const expires =
       nextBanned && values.banExpiry !== "permanent" ?
-        new Date(Date.now() + Number(values.banExpiry) * 24 * 60 * 60 * 1000)
+        banExpiryDate(values.banExpiry)
       : undefined;
     setBusy("ban");
     const result = await setBan({
@@ -203,9 +207,7 @@ const UserDetailClient = ({
   };
 
   const submitDelete = async (values: z.infer<typeof deleteConfirmSchema>) => {
-    if (
-      values.emailInput.trim().toLowerCase() !== user.email.toLowerCase()
-    ) {
+    if (values.emailInput.trim().toLowerCase() !== user.email.toLowerCase()) {
       deleteForm.setError("emailInput", {
         message: "Type the exact user email to confirm deletion",
       });
@@ -450,10 +452,10 @@ const UserDetailClient = ({
                             <img
                               src={thumbSrc}
                               alt={item.title}
-                              className="size-10 shrink-0 rounded-inset object-cover"
+                              className="rounded-inset size-10 shrink-0 object-cover"
                               loading="lazy"
                             />
-                          : <div className="bg-muted size-10 shrink-0 rounded-inset" />
+                          : <div className="bg-muted rounded-inset size-10 shrink-0" />
                           }
                           <div className="min-w-0">
                             <p className="truncate font-medium">{item.title}</p>
@@ -623,7 +625,9 @@ const UserDetailClient = ({
               control={banForm.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="detail-ban-reason">Ban reason</FieldLabel>
+                  <FieldLabel htmlFor="detail-ban-reason">
+                    Ban reason
+                  </FieldLabel>
                   <Input
                     {...field}
                     id="detail-ban-reason"

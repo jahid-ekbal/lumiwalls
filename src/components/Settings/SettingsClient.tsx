@@ -143,7 +143,7 @@ const SettingsClient = ({
       return;
     }
     await authClient.signOut();
-    window.location.href = "/";
+    router.replace("/");
   };
 
   return (
@@ -387,7 +387,8 @@ const SettingsClient = ({
               <CardDescription>
                 {isProtectedAdmin ?
                   "The primary seeded administrator account cannot be self-deleted."
-                : "Permanently delete your account, uploads, boards, and saved data."}
+                : "Permanently delete your account, uploads, boards, and saved data."
+                }
               </CardDescription>
             </div>
             <Button

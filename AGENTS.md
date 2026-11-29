@@ -163,7 +163,7 @@ See existing examples under `src/components/Auth/`.
 - Browse view tracking: `viewCount` increments via a sessionStorage-deduped client call (`trackWallpaperView` in `src/server/actions/browse.ts`) fired when the lightbox opens. Do not reintroduce always-increment-on-fetch logic.
 - Seed security: `SEED_ADMIN_EMAIL` is required at runtime and drives primary-admin protection. `SEED_ADMIN_PASSWORD` is seed-only, lives only in gitignored `.env`, must be 16+ characters, and must never be printed or committed. The password hash is peppered with `BETTER_AUTH_SECRET`, so the seed environment and the running app must use the same secret.
 
-- ESLint ignores: `.next/**`, `out/**`, `build/**`, `next-env.d.ts`, `generated/**`.
+- ESLint ignores: `.next/**`, `out/**`, `build/**`, `next-env.d.ts`, `generated/**`, and `.github/skills/**` (vendored AI skill assets, including a minified third-party bundle; do not hand-edit them to satisfy lint).
 - `.env` is gitignored; `.env.example` is the committed template. Do not commit secrets.
 - `CHECKPOINT_DISABLE=1` is set to silence Prisma telemetry.
 - No CI workflows or pre-commit hooks exist. Pre-PR verification: check the port first, then `bun lint` (dev server running) or `bun lint:check` then `bun run build` (port free). See Verification above.

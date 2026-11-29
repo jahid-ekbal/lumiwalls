@@ -21,10 +21,12 @@ export const metadata = createMetadata({
 
 const MAX_UPLOADS_PER_HOUR = 5;
 
+const getOneHourAgo = () => new Date(Date.now() - 60 * 60 * 1000);
+
 const NewUploadPage = async () => {
   const { user } = await requireActiveUser();
 
-  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const oneHourAgo = getOneHourAgo();
 
   const [categories, tags, recentUploadCount] = await Promise.all([
     prisma.category.findMany({ orderBy: { name: "asc" } }),
@@ -53,8 +55,8 @@ const NewUploadPage = async () => {
         <CardHeader>
           <CardTitle>Wallpaper submission queue</CardTitle>
           <CardDescription>
-            Choose up to {MAX_UPLOADS_PER_HOUR} images per hour, add details, and
-            submit them for moderation review
+            Choose up to {MAX_UPLOADS_PER_HOUR} images per hour, add details,
+            and submit them for moderation review
           </CardDescription>
         </CardHeader>
         <CardContent>
