@@ -1,6 +1,6 @@
 import EmptyState from "@/components/UI/EmptyState";
 import { buttonVariants } from "@/components/shadcnui/button";
-import { ImagesIcon, UploadIcon } from "lucide-react";
+import { ImagesIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -19,22 +19,14 @@ const UploadEmpty = ({ filtered }: UploadEmptyProps) => {
         : "You have not uploaded any wallpapers yet. Share your first one."
       }
       action={
-        <>
-          {filtered ?
-            <Link
-              href={"/upload" as Route}
-              className={buttonVariants({ variant: "outline", size: "sm" })}>
-              <ImagesIcon data-icon="inline-start" />
-              View all uploads
-            </Link>
-          : null}
+        filtered ?
           <Link
-            href={"/upload/new" as Route}
-            className={buttonVariants({ size: "sm" })}>
-            <UploadIcon data-icon="inline-start" />
-            Upload wallpaper
+            href={"/upload" as Route}
+            className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <ImagesIcon data-icon="inline-start" />
+            View all uploads
           </Link>
-        </>
+        : undefined
       }
     />
   );

@@ -289,13 +289,6 @@ const CollectionsClient = ({
           icon={SearchIcon}
           title="No collections found"
           description="No collections match the current search or status filter."
-          action={
-            <Button
-              size="sm"
-              onClick={openCreate}>
-              New collection
-            </Button>
-          }
         />
       : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {collections.map((item) => (

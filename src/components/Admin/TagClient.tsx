@@ -173,14 +173,6 @@ const TagClient = ({ tags }: Props) => {
               icon={TagsIcon}
               title="No tags yet"
               description="Create tags here first so uploaders can label wallpapers."
-              action={
-                <Button
-                  size="sm"
-                  onClick={openCreateTag}>
-                  <PlusIcon data-icon="inline-start" />
-                  Add Tag
-                </Button>
-              }
             />
           : <Table>
               <TableHeader>

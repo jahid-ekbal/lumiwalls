@@ -22,34 +22,46 @@ import {
   FlagIcon,
   FolderHeartIcon,
   FolderOpenIcon,
+  GaugeIcon,
   ImagesIcon,
   LayoutDashboardIcon,
-  LayoutGridIcon,
   ScrollTextIcon,
   SettingsIcon,
+  ShapesIcon,
   ShieldIcon,
   SparklesIcon,
   TagsIcon,
-  UploadIcon,
   UserRoundIcon,
   UsersIcon,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
-const items = [
+type SidebarNavItem = {
+  title: string;
+  url: string;
+  icon: LucideIcon;
+  tooltip?: string;
+};
+
+const items: SidebarNavItem[] = [
   { title: "Browse", url: "/browse", icon: CompassIcon },
   { title: "Collections", url: "/collections", icon: FolderHeartIcon },
   { title: "My uploads", url: "/upload", icon: ImagesIcon },
-  { title: "New upload", url: "/upload/new", icon: UploadIcon },
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboardIcon },
 ];
 
-const adminItems = [
-  { title: "Dashboard", url: "/admin", icon: LayoutDashboardIcon },
-  { title: "Categories", url: "/admin/categories", icon: LayoutGridIcon },
+const adminItems: SidebarNavItem[] = [
+  {
+    title: "Dashboard",
+    url: "/admin",
+    icon: GaugeIcon,
+    tooltip: "Admin dashboard",
+  },
+  { title: "Categories", url: "/admin/categories", icon: ShapesIcon },
   { title: "Tags", url: "/admin/tags", icon: TagsIcon },
   { title: "Moderation", url: "/admin/moderation", icon: ShieldIcon },
   { title: "Users", url: "/admin/users", icon: UsersIcon },
@@ -84,16 +96,6 @@ export function AppSidebar() {
     return path === url || path.startsWith(url + "/");
   }
 
-  function isActiveItem(url: string) {
-    if (url === "/upload") {
-      return (
-        path === "/upload" ||
-        (path.startsWith("/upload/") && !path.startsWith("/upload/new"))
-      );
-    }
-    return isActivePath(url);
-  }
-
   return (
     <Sidebar
       collapsible="icon"
@@ -111,7 +113,7 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {items.map((item) => {
-                const active = isActiveItem(item.url);
+                const active = isActivePath(item.url);
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
@@ -125,7 +127,7 @@ export function AppSidebar() {
                           <span>{item.title}</span>
                         </Link>
                       }
-                      tooltip={item.title}
+                      tooltip={item.tooltip ?? item.title}
                     />
                   </SidebarMenuItem>
                 );
@@ -159,7 +161,7 @@ export function AppSidebar() {
                             <span>{item.title}</span>
                           </Link>
                         }
-                        tooltip={item.title}
+                        tooltip={item.tooltip ?? item.title}
                       />
                     </SidebarMenuItem>
                   );

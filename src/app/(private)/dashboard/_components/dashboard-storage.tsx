@@ -113,7 +113,7 @@ const DashboardStorage = async () => {
                 <row.icon className="size-4" />
               </span>
               <span className="grid min-w-0 gap-0.5">
-                <span className="text-caption text-muted-foreground tracking-wide uppercase">
+                <span className="text-caption text-muted-foreground tracking-normal">
                   {row.label}
                 </span>
                 <span className="text-body-sm truncate font-medium">

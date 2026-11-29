@@ -27,7 +27,7 @@ const PageHeader = ({
   return (
     <header
       className={cn(
-        "flex flex-col gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-end sm:justify-between",
+        "border-border/60 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between",
         className,
       )}>
       <div className="grid min-w-0 gap-1.5">
@@ -37,7 +37,7 @@ const PageHeader = ({
               href={backHref}
               className={cn(
                 buttonVariants({ variant: "ghost", size: "xs" }),
-                "-ml-2 text-muted-foreground hover:text-foreground",
+                "text-muted-foreground hover:text-foreground -ml-2",
               )}>
               <ArrowLeftIcon data-icon="inline-start" />
               {backLabel}
@@ -45,7 +45,7 @@ const PageHeader = ({
           </div>
         : null}
         {eyebrow ?
-          <p className="text-eyebrow text-muted-foreground font-medium uppercase">
+          <p className="text-eyebrow text-muted-foreground font-medium tracking-normal">
             {eyebrow}
           </p>
         : null}

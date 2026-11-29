@@ -27,8 +27,7 @@ const StatCard = ({
   href,
   className,
 }: StatCardProps) => {
-  const formattedValue =
-    typeof value === "number" ? formatCount(value) : value;
+  const formattedValue = typeof value === "number" ? formatCount(value) : value;
 
   const content = (
     <Card
@@ -39,7 +38,7 @@ const StatCard = ({
         className,
       )}>
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-0">
-        <CardTitle className="text-caption text-muted-foreground font-medium tracking-wide uppercase">
+        <CardTitle className="text-caption text-muted-foreground font-medium tracking-normal">
           {label}
         </CardTitle>
         {Icon ?
@@ -64,7 +63,7 @@ const StatCard = ({
     return (
       <Link
         href={href}
-        className="focus-visible:ring-ring/50 block rounded-surface outline-none focus-visible:ring-3">
+        className="focus-visible:ring-ring/50 rounded-surface block outline-none focus-visible:ring-3">
         {content}
       </Link>
     );

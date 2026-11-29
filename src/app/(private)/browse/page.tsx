@@ -267,10 +267,7 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
               OR: [{ endAt: null }, { endAt: { gte: now } }],
               wallpaper: { isApproved: true, isPublic: true },
             },
-            orderBy: [
-              { priority: "asc" },
-              { createdAt: "desc" },
-            ],
+            orderBy: [{ priority: "asc" }, { createdAt: "desc" }],
             take: 10,
             include: {
               wallpaper: { include: wallpaperInclude },
@@ -538,7 +535,7 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
               href={"/upload/new" as Route}
               className={buttonVariants({ variant: "secondary", size: "sm" })}>
               <UploadIcon data-icon="inline-start" />
-              Submit wallpaper
+              Upload a wallpaper
             </Link>
           </div>
         }

@@ -148,7 +148,12 @@ const BrowseFilters = ({
         return;
       }
 
-      if (event.key === "/" && !isEditable && !event.metaKey && !event.ctrlKey) {
+      if (
+        event.key === "/" &&
+        !isEditable &&
+        !event.metaKey &&
+        !event.ctrlKey
+      ) {
         event.preventDefault();
         searchInputRef.current?.focus();
       }
@@ -279,7 +284,7 @@ const BrowseFilters = ({
         </Button>
       </div>
 
-      {/* Pinterest-style horizontal pill bar: All / Following + quick categories */}
+      {/* Horizontal pill bar: All / Following */}
       <div
         role="region"
         aria-label="Quick filters"
@@ -307,28 +312,6 @@ const BrowseFilters = ({
           <UsersIcon data-icon="inline-start" />
           Following
         </Button>
-        <span
-          aria-hidden="true"
-          className="bg-border mx-1 h-4 w-px shrink-0"
-        />
-        {categories.map((item) => {
-          const active = category === item.slug;
-          return (
-            <Button
-              key={item.id}
-              type="button"
-              size="xs"
-              variant={active ? "secondary" : "ghost"}
-              aria-pressed={active}
-              onClick={() => change(setCategory, active ? "all" : item.slug)}
-              className="shrink-0 rounded-full px-3">
-              <span>{item.name}</span>
-              <span className="text-muted-foreground tabular-nums">
-                {item.count}
-              </span>
-            </Button>
-          );
-        })}
       </div>
 
       {hasFilters ?
@@ -398,11 +381,6 @@ const BrowseFilters = ({
           </Button>
         </div>
       : null}
-      <p
-        aria-live="polite"
-        className="text-muted-foreground text-xs tabular-nums">
-        {`${total.toLocaleString()} ${total === 1 ? "result" : "results"}`}
-      </p>
 
       <Sheet
         open={sheetOpen}
