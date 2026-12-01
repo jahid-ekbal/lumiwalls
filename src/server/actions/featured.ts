@@ -13,7 +13,8 @@ const placementsOfKind = (kind: "featured" | "editorsPick"): string[] =>
   kind === "featured" ? ["HERO", "SEASONAL"] : ["TRENDING"];
 
 function revalidateFeatured() {
-  revalidatePath("/admin/featured");
+  revalidatePath("/admin/flags");
+  revalidatePath("/admin/placements");
   revalidatePath("/admin/collections");
   revalidatePath("/admin/audit");
   revalidatePath("/browse");

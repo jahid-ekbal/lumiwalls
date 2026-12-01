@@ -23,7 +23,7 @@ import prisma from "@/lib/database/dbClient";
 import { createMetadata } from "@/lib/metadata";
 import { browseSearchParamsSchema } from "@/lib/zodSchema";
 import { Prisma } from "@generated/prisma/client";
-import { FolderHeartIcon, UploadIcon } from "lucide-react";
+import { UploadIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -524,20 +524,12 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
         title="Browse"
         description="Explore approved high-DPI wallpapers by aspect ratio, palette, category, creator, and curated sets."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={"/collections" as Route}
-              className={buttonVariants({ variant: "outline", size: "sm" })}>
-              <FolderHeartIcon data-icon="inline-start" />
-              Collections
-            </Link>
-            <Link
-              href={"/upload/new" as Route}
-              className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              <UploadIcon data-icon="inline-start" />
-              Upload a wallpaper
-            </Link>
-          </div>
+          <Link
+            href={"/upload/new" as Route}
+            className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <UploadIcon data-icon="inline-start" />
+            Upload a wallpaper
+          </Link>
         }
       />
 

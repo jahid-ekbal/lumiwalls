@@ -3,6 +3,7 @@ import { buttonVariants } from "@/components/shadcnui/button";
 import {
   ArrowRightIcon,
   BarChart3Icon,
+  CalendarClockIcon,
   FlagIcon,
   FolderOpenIcon,
   LayoutGridIcon,
@@ -52,10 +53,16 @@ const modules = [
     href: "/admin/collections" as Route,
   },
   {
-    title: "Featured",
-    description: "Hero, trending, and seasonal placements",
+    title: "Flags",
+    description: "Feature wallpapers and mark editor picks",
     icon: SparklesIcon,
-    href: "/admin/featured" as Route,
+    href: "/admin/flags" as Route,
+  },
+  {
+    title: "Placements",
+    description: "Hero, trending, and seasonal placements",
+    icon: CalendarClockIcon,
+    href: "/admin/placements" as Route,
   },
   {
     title: "Analytics",

@@ -218,7 +218,10 @@ export type BrowseSearchParamsType = z.infer<typeof browseSearchParamsSchema>;
 
 export const browseDownloadSchema = z.object({
   wallpaperId: z.string().min(1),
-  variant: z.enum(["400", "800", "1920", "original"]).optional().default("original"),
+  variant: z
+    .enum(["400", "800", "1920", "original"])
+    .optional()
+    .default("original"),
 });
 
 export type BrowseDownloadType = z.infer<typeof browseDownloadSchema>;
@@ -415,11 +418,17 @@ export const wallpaperFlagsSchema = z.object({
 
 export type WallpaperFlagsType = z.infer<typeof wallpaperFlagsSchema>;
 
-// ── Featured (admin) ─────────────────────────────────
-export const featuredSearchParamsSchema = z.object({
-  tab: z.enum(["flags", "placements"]).optional().default("flags"),
+// ── Curation (admin) ─────────────────────────────────
+export const flagsSearchParamsSchema = z.object({
   q: z.string().trim().max(100).optional().default(""),
   flag: z.enum(["all", "featured", "pick", "both"]).optional().default("all"),
+  page: z.coerce.number().int().min(1).max(1000).optional().default(1),
+});
+
+export type FlagsSearchParamsType = z.infer<typeof flagsSearchParamsSchema>;
+
+export const placementsSearchParamsSchema = z.object({
+  q: z.string().trim().max(100).optional().default(""),
   placement: z
     .enum(["ALL", "HERO", "TRENDING", "SEASONAL"])
     .optional()
@@ -432,8 +441,8 @@ export const featuredSearchParamsSchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).optional().default(1),
 });
 
-export type FeaturedSearchParamsType = z.infer<
-  typeof featuredSearchParamsSchema
+export type PlacementsSearchParamsType = z.infer<
+  typeof placementsSearchParamsSchema
 >;
 
 export const placementSchema = z.object({
@@ -520,7 +529,6 @@ export const profilePasswordSchema = z
 
 export type ProfilePasswordType = z.infer<typeof profilePasswordSchema>;
 
-
 // ── Personal Boards & Curated Collections ────────────
 const RESERVED_HANDLES = new Set([
   "admin",
@@ -581,7 +589,8 @@ export const profileHandleSchema = z.object({
     .min(3, { error: "Handle must be at least 3 characters" })
     .max(36, { error: "Handle must not exceed 36 characters" })
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-      error: "Handle may contain lowercase letters, numbers, and single hyphens",
+      error:
+        "Handle may contain lowercase letters, numbers, and single hyphens",
     })
     .refine((value) => !RESERVED_HANDLES.has(value), {
       error: "That handle is reserved",

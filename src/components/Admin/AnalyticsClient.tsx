@@ -578,9 +578,15 @@ const AnalyticsClient = ({
                 <ArrowRightIcon data-icon="inline-end" />
               </Link>
               <Link
-                href={"/admin/featured" as Route}
+                href={"/admin/flags" as Route}
                 className={buttonVariants({ variant: "outline", size: "sm" })}>
-                Featured
+                Flags
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+              <Link
+                href={"/admin/placements" as Route}
+                className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Placements
                 <ArrowRightIcon data-icon="inline-end" />
               </Link>
               <Link

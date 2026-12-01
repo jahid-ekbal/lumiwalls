@@ -482,7 +482,8 @@ export async function setWallpaperFlags(input: unknown) {
   });
 
   revalidatePath("/admin/collections");
-  revalidatePath("/admin/featured");
+  revalidatePath("/admin/flags");
+  revalidatePath("/admin/placements");
   revalidatePath("/admin/audit");
   revalidatePath("/browse");
   return { success: true as const };

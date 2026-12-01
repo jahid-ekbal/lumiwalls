@@ -18,6 +18,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import {
   BarChart3Icon,
+  CalendarClockIcon,
   CompassIcon,
   FlagIcon,
   FolderHeartIcon,
@@ -67,7 +68,8 @@ const adminItems: SidebarNavItem[] = [
   { title: "Users", url: "/admin/users", icon: UsersIcon },
   { title: "Reports", url: "/admin/reports", icon: FlagIcon },
   { title: "Collections", url: "/admin/collections", icon: FolderOpenIcon },
-  { title: "Featured", url: "/admin/featured", icon: SparklesIcon },
+  { title: "Flags", url: "/admin/flags", icon: SparklesIcon },
+  { title: "Placements", url: "/admin/placements", icon: CalendarClockIcon },
   { title: "Analytics", url: "/admin/analytics", icon: BarChart3Icon },
   { title: "Audit Log", url: "/admin/audit", icon: ScrollTextIcon },
 ];

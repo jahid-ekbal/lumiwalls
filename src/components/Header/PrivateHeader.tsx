@@ -53,7 +53,8 @@ const ROUTE_LABELS: Record<string, string> = {
   users: "Users",
   reports: "Reports",
   collections: "Collections",
-  featured: "Featured",
+  flags: "Flags",
+  placements: "Placements",
   analytics: "Analytics",
   audit: "Audit Log",
   u: "Creators",
@@ -178,7 +179,7 @@ const PrivateHeader = () => {
               <DropdownMenuGroup>
                 <DropdownMenuLabel>
                   <div className="flex flex-col gap-0.5">
-                    <span className="truncate text-sm font-medium text-foreground">
+                    <span className="text-foreground truncate text-sm font-medium">
                       {isPending ? "Loading..." : (user?.name ?? "Guest")}
                     </span>
                     <span className="text-muted-foreground truncate text-xs font-normal">
