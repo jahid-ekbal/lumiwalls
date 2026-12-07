@@ -372,7 +372,7 @@ const SettingsClient = ({
               </CardDescription>
             </div>
             <Link
-              href={"/profile?tab=security" as Route}
+              href={"/profile/security" as Route}
               className={buttonVariants({ variant: "outline", size: "sm" })}>
               Open security
               <ArrowRightIcon data-icon="inline-end" />

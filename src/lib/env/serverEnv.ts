@@ -35,6 +35,16 @@ export const serverEnv = createEnv({
     SEED_ADMIN_EMAIL: z.email({
       error: "SEED_ADMIN_EMAIL must be a valid email address",
     }),
+    // Trusted proxy / CDN header used to extract the real client IP.
+    // Only the configured header is ever read; arbitrary client-injected
+    // headers are ignored. Examples: "cf-connecting-ip", "x-real-ip".
+    TRUSTED_PROXY_HEADER: z.string().optional(),
+    // Comma-separated list of trusted reverse-proxy IPs or CIDR ranges.
+    // Used to walk the forwarded-header chain and skip trusted hops.
+    TRUSTED_PROXIES: z.string().optional(),
+    // Optional IP intelligence provider key for VPN / Proxy / Hosting
+    // detection. When unset, the badge is simply omitted.
+    IP_LOOKUP_API_KEY: z.string().optional(),
   },
   experimental__runtimeEnv: process.env,
 });

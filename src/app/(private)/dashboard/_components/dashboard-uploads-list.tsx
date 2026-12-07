@@ -77,10 +77,10 @@ const DashboardUploadsList = async () => {
           </div>
         : <ul className="grid gap-2">
             {recentUploads.map((row) => {
-              const status = resolveModerationStatus(
-                row.isApproved,
-                row.moderationQueue?.status,
-              );
+              const status = resolveModerationStatus({
+                isApproved: row.isApproved,
+                moderationStatus: row.moderationQueue?.status,
+              });
               const thumbSrc = toImagePath(row.thumb400Url);
               const href = (
                 row.isApproved && row.isPublic ?

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 type GlobalErrorProps = {
   error: Error & { digest?: string };
   reset?: () => void;
@@ -11,6 +13,7 @@ const GlobalError = ({
   reset,
   unstable_retry,
 }: GlobalErrorProps) => {
+  const router = useRouter();
   const handleRetry = () => {
     if (unstable_retry) {
       unstable_retry();
@@ -118,7 +121,7 @@ const GlobalError = ({
             <button
               type="button"
               onClick={() => {
-                window.location.href = "/";
+                router.push("/");
               }}
               style={{
                 padding: "9px 18px",

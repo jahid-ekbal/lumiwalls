@@ -562,7 +562,7 @@ export const personalBoardCreateSchema = z.object({
     .min(2, { error: "Board title must be at least 2 characters" })
     .max(80, { error: "Board title must not exceed 80 characters" }),
   description: z.string().trim().max(500).optional().or(z.literal("")),
-  isPublicToMembers: z.boolean().optional().default(true),
+  isPublicToMembers: z.boolean().optional(),
 });
 
 export type PersonalBoardCreateType = z.infer<typeof personalBoardCreateSchema>;

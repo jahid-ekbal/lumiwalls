@@ -26,6 +26,16 @@ export const auth = betterAuth({
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
     },
+    ipAddress: {
+      // Only the configured trusted header is ever read. Arbitrary client
+      // injected headers are ignored, preventing IP spoofing.
+      ipAddressHeaders: serverEnv.TRUSTED_PROXY_HEADER
+        ? [serverEnv.TRUSTED_PROXY_HEADER]
+        : ["x-forwarded-for"],
+      trustedProxies: serverEnv.TRUSTED_PROXIES
+        ? serverEnv.TRUSTED_PROXIES.split(",").map((p) => p.trim()).filter(Boolean)
+        : undefined,
+    },
   },
   emailAndPassword: {
     enabled: true,
@@ -33,6 +43,17 @@ export const auth = betterAuth({
     password: {
       hash: hashPasswordFunction,
       verify: verifyPasswordFunction,
+    },
+  },
+  session: {
+    additionalFields: {
+      browserName: { type: "string", required: false },
+      browserVersion: { type: "string", required: false },
+      osName: { type: "string", required: false },
+      osVersion: { type: "string", required: false },
+      deviceArch: { type: "string", required: false },
+      deviceType: { type: "string", required: false },
+      isVpnOrProxy: { type: "boolean", required: false },
     },
   },
   // All user mutations go through our server actions so the admin safety

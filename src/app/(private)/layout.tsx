@@ -24,7 +24,7 @@ const Privatelayout = async ({ children }: LayoutProps) => {
     session.user.mustChangePassword &&
     !pathname.startsWith("/profile")
   ) {
-    redirect("/profile?tab=security&forceReset=1");
+    redirect("/profile/security?forceReset=1");
   }
 
   await ensureHandle(session.user.id);

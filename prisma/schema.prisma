@@ -88,6 +88,15 @@ model Session {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Device / browser metadata captured from real client signals
+  browserName    String?
+  browserVersion String?
+  osName         String?
+  osVersion      String?
+  deviceArch     String?
+  deviceType     String?
+  isVpnOrProxy   Boolean?
+
   impersonatedBy String?
 
   @@unique([token])

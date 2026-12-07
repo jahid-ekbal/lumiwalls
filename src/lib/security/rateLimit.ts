@@ -1,18 +1,9 @@
 import prisma from "@/lib/database/dbClient";
-import { headers } from "next/headers";
+import { getClientIp } from "@/lib/network/client-ip";
 
 export async function getRequestIp(): Promise<string | null> {
   try {
-    const hdrs = await headers();
-    const forwarded = hdrs.get("x-forwarded-for");
-    if (forwarded) {
-      const first = forwarded.split(",")[0]?.trim();
-      if (first) {
-        return first.slice(0, 64);
-      }
-    }
-    const realIp = hdrs.get("x-real-ip")?.trim();
-    return realIp ? realIp.slice(0, 64) : null;
+    return await getClientIp();
   } catch {
     return null;
   }

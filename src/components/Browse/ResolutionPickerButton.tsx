@@ -67,23 +67,23 @@ const ResolutionPickerButton = ({
 
   const choices: { label: string; url: string; variant: DownloadVariant }[] = [
     urls.thumb400Url ?
-      { label: "Small (400px WebP)", url: urls.thumb400Url, variant: "400" }
+      { label: "Small (400px WebP)", url: urls.thumb400Url, variant: "400" as const }
     : null,
     urls.thumb800Url ?
-      { label: "Medium (800px WebP)", url: urls.thumb800Url, variant: "800" }
+      { label: "Medium (800px WebP)", url: urls.thumb800Url, variant: "800" as const }
     : null,
     urls.thumb1920Url ?
       {
         label: "Large (1920px WebP)",
         url: urls.thumb1920Url,
-        variant: "1920",
+        variant: "1920" as const,
       }
     : null,
     urls.originalUrl ?
       {
         label: originalMeta ? `Original (${originalMeta})` : "Original file",
         url: urls.originalUrl,
-        variant: "original",
+        variant: "original" as const,
       }
     : null,
   ].filter((choice) => choice !== null);

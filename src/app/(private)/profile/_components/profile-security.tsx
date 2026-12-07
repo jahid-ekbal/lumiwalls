@@ -39,27 +39,149 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 
 type ListSessionsResult = Awaited<ReturnType<typeof authClient.listSessions>>;
-type AuthSession = NonNullable<ListSessionsResult["data"]>[number];
-
-const deviceLabel = (userAgent: string | null | undefined): string => {
-  if (!userAgent) {
-    return "Unknown device";
-  }
-  const browser =
-    userAgent.includes("Edg/") ? "Edge"
-    : userAgent.includes("Firefox/") ? "Firefox"
-    : userAgent.includes("Chrome/") ? "Chrome"
-    : userAgent.includes("Safari/") ? "Safari"
-    : "Browser";
-  const os =
-    userAgent.includes("Windows") ? "Windows"
-    : userAgent.includes("Mac OS") ? "macOS"
-    : userAgent.includes("Android") ? "Android"
-    : userAgent.includes("iPhone") || userAgent.includes("iPad") ? "iOS"
-    : userAgent.includes("Linux") ? "Linux"
-    : "Unknown OS";
-  return `${browser} on ${os}`;
+type AuthSession = NonNullable<ListSessionsResult["data"]>[number] & {
+  browserName?: string | null;
+  browserVersion?: string | null;
+  osName?: string | null;
+  osVersion?: string | null;
+  deviceArch?: string | null;
+  deviceType?: string | null;
+  isVpnOrProxy?: boolean | null;
 };
+
+const SESSION_METADATA_URL = "/api/profile/session-metadata";
+
+const HIGH_ENTROPY_KEYS = [
+  "platform",
+  "platformVersion",
+  "fullVersionList",
+  "architecture",
+  "bitness",
+  "model",
+] as const;
+
+function parseClientHints(uaData: {
+  brands?: Array<{ brand: string; version: string }>;
+  platform?: string;
+  platformVersion?: string;
+  architecture?: string;
+  mobile?: boolean;
+  model?: string;
+}): {
+  browserName: string | null;
+  browserVersion: string | null;
+  osName: string | null;
+  osVersion: string | null;
+  deviceArch: string | null;
+  deviceType: string | null;
+} {
+  let browserName: string | null = null;
+  let browserVersion: string | null = null;
+  if (uaData.brands?.length) {
+    const top = uaData.brands[0];
+    browserName = top.brand ?? null;
+    browserVersion = top.version ?? null;
+  }
+
+  const platform = uaData.platform ?? null;
+  let osName: string | null = platform;
+  const osVersion: string | null = uaData.platformVersion ?? null;
+
+  if (platform === "Windows") {
+    const major = osVersion ? Number.parseInt(osVersion.split(".")[0], 10) : NaN;
+    if (!Number.isNaN(major) && major >= 13) {
+      osName = "Windows 11";
+    } else if (!Number.isNaN(major) && major >= 1 && major <= 10) {
+      osName = "Windows 10";
+    } else {
+      osName = "Windows";
+    }
+  } else if (platform === "macOS") {
+    osName = "macOS";
+  } else if (platform === "Android") {
+    osName = "Android";
+  } else if (platform === "iOS") {
+    osName = "iOS";
+  } else if (platform === "Linux") {
+    osName = "Linux";
+  }
+
+  const deviceArch = uaData.architecture ?? null;
+  const deviceType = uaData.mobile ? "Mobile" : "Desktop";
+
+  return { browserName, browserVersion, osName, osVersion, deviceArch, deviceType };
+}
+
+async function syncSessionMetadata(): Promise<void> {
+  if (typeof navigator === "undefined") {
+    return;
+  }
+
+  let payload: {
+    browserName?: string;
+    browserVersion?: string;
+    osName?: string;
+    osVersion?: string;
+    deviceArch?: string;
+    deviceType?: string;
+  } = {};
+
+  const uaData = (navigator as unknown as {
+    userAgentData?: {
+      getHighEntropyValues: (keys: readonly string[]) => Promise<Record<string, unknown>>;
+    };
+  }).userAgentData;
+
+  if (uaData?.getHighEntropyValues) {
+    try {
+      const values = await uaData.getHighEntropyValues(HIGH_ENTROPY_KEYS);
+      const parsed = parseClientHints(values as Record<string, string | number | boolean | Array<{ brand: string; version: string }>>);
+      payload = {
+        browserName: parsed.browserName ?? undefined,
+        browserVersion: parsed.browserVersion ?? undefined,
+        osName: parsed.osName ?? undefined,
+        osVersion: parsed.osVersion ?? undefined,
+        deviceArch: parsed.deviceArch ?? undefined,
+        deviceType: parsed.deviceType ?? undefined,
+      };
+    } catch {
+      // Fall through to UA-string fallback below.
+    }
+  }
+
+  if (!payload.browserName && typeof navigator.userAgent === "string") {
+    const ua = navigator.userAgent;
+    const browser =
+      ua.includes("Edg/") ? "Edge"
+      : ua.includes("Firefox/") ? "Firefox"
+      : ua.includes("Chrome/") ? "Chrome"
+      : ua.includes("Safari/") ? "Safari"
+      : null;
+    const os =
+      ua.includes("Windows") ? "Windows"
+      : ua.includes("Mac OS") ? "macOS"
+      : ua.includes("Android") ? "Android"
+      : ua.includes("iPhone") || ua.includes("iPad") ? "iOS"
+      : ua.includes("Linux") ? "Linux"
+      : null;
+    if (browser) payload.browserName = browser;
+    if (os) payload.osName = os;
+  }
+
+  if (Object.keys(payload).length === 0) {
+    return;
+  }
+
+  try {
+    await fetch(SESSION_METADATA_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // Silently ignore failures; session metadata is best-effort.
+  }
+}
 
 const mapAuthError = (message: string | null | undefined): string => {
   if (!message) {
@@ -101,6 +223,7 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
   const [currentToken, setCurrentToken] = useState<string | null>(null);
   const [revokingToken, setRevokingToken] = useState<string | null>(null);
   const [isRevokingOthers, setIsRevokingOthers] = useState(false);
+  const [metadataSynced, setMetadataSynced] = useState(false);
 
   const loadSessions = useCallback(async () => {
     const [listed, current] = await Promise.all([
@@ -112,11 +235,15 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
   }, []);
 
   useEffect(() => {
+    if (!metadataSynced) {
+      void syncSessionMetadata().then(() => setMetadataSynced(true));
+    }
+
     const timer = setTimeout(() => {
       void loadSessions();
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadSessions]);
+  }, [loadSessions, metadataSynced]);
 
   const changePasswordHandler = async (values: {
     currentPassword: string;
@@ -169,9 +296,27 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
     setIsRevokingOthers(false);
   };
 
+  const deviceLabel = (entry: AuthSession): string => {
+    const parts: string[] = [];
+    if (entry.browserName && entry.browserVersion) {
+      parts.push(`${entry.browserName} ${entry.browserVersion}`);
+    } else if (entry.browserName) {
+      parts.push(entry.browserName);
+    }
+    if (entry.osName && entry.osVersion) {
+      parts.push(`on ${entry.osName} ${entry.osVersion}`);
+    } else if (entry.osName) {
+      parts.push(`on ${entry.osName}`);
+    }
+    if (parts.length === 0) {
+      return "Unknown device";
+    }
+    return parts.join(" ");
+  };
+
   return (
     <div className="grid gap-6">
-      {forceReset ?
+      {forceReset ? (
         <Alert variant="destructive">
           <ShieldAlertIcon aria-hidden="true" />
           <AlertTitle>Temporary password rotation required</AlertTitle>
@@ -181,7 +326,7 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
             unlock the gallery.
           </AlertDescription>
         </Alert>
-      : null}
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="h-full">
@@ -213,9 +358,9 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                         autoComplete="current-password"
                         placeholder="Enter your current password"
                       />
-                      {fieldState.invalid ?
+                      {fieldState.invalid ? (
                         <FieldError errors={[fieldState.error]} />
-                      : null}
+                      ) : null}
                     </Field>
                   )}
                 />
@@ -233,9 +378,9 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                         autoComplete="new-password"
                         placeholder="At least 8 characters"
                       />
-                      {fieldState.invalid ?
+                      {fieldState.invalid ? (
                         <FieldError errors={[fieldState.error]} />
-                      : null}
+                      ) : null}
                     </Field>
                   )}
                 />
@@ -255,9 +400,9 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                         autoComplete="new-password"
                         placeholder="Repeat the new password"
                       />
-                      {fieldState.invalid ?
+                      {fieldState.invalid ? (
                         <FieldError errors={[fieldState.error]} />
-                      : null}
+                      ) : null}
                     </Field>
                   )}
                 />
@@ -267,7 +412,7 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                 <Button
                   type="submit"
                   disabled={isSubmitting || !isValid}>
-                  {isSubmitting ?
+                  {isSubmitting ? (
                     <>
                       <Loader2Icon
                         data-icon="inline-start"
@@ -275,11 +420,12 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                       />
                       <span>Updating</span>
                     </>
-                  : <>
+                  ) : (
+                    <>
                       <KeyRoundIcon data-icon="inline-start" />
                       <span>Update password</span>
                     </>
-                  }
+                  )}
                 </Button>
               </div>
             </form>
@@ -301,24 +447,25 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                 size="sm"
                 disabled={isRevokingOthers || (sessions ?? []).length <= 1}
                 onClick={() => void revokeOthers()}>
-                {isRevokingOthers ?
+                {isRevokingOthers ? (
                   <>
                     <Loader2Icon className="animate-spin" />
                     <span>Signing out</span>
                   </>
-                : <>
-                    <UsersIcon
-                      data-icon="inline-start"
-                      className="size-4"
-                    />
+                ) : (
+                  <>
+                    <UsersIcon data-icon="inline-start" className="size-4" />
                     <span>Sign out all others</span>
                   </>
-                }
+                )}
               </Button>
             </div>
-            {sessions === null ?
-              <p className="text-muted-foreground text-sm">Loading sessions.</p>
-            : <ul className="grid gap-2">
+            {sessions === null ? (
+              <p className="text-muted-foreground text-sm">
+                Loading sessions.
+              </p>
+            ) : (
+              <ul className="grid gap-2">
                 {sessions.map((entry) => {
                   const isCurrent =
                     currentToken !== null && entry.token === currentToken;
@@ -329,15 +476,40 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                       className="border-border/60 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-2.5">
                       <div className="grid min-w-0 gap-0.5">
                         <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                          {deviceLabel(entry.userAgent)}
-                          {isCurrent ?
+                          {deviceLabel(entry)}
+                          {isCurrent ? (
                             <Badge variant="secondary">This device</Badge>
-                          : null}
+                          ) : null}
                         </span>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs tabular-nums">
+                          <span>
+                            {entry.ipAddress ? (
+                              <span className="text-foreground">{entry.ipAddress}</span>
+                            ) : (
+                              "Unknown IP"
+                            )}
+                          </span>
+                          {entry.osName || entry.deviceArch ? (
+                            <span>
+                              {entry.osName}
+                              {entry.deviceArch ? ` (${entry.deviceArch})` : null}
+                            </span>
+                          ) : null}
+                          {entry.browserName || entry.browserVersion ? (
+                            <span>
+                              {entry.browserName}
+                              {entry.browserVersion ? ` ${entry.browserVersion}` : null}
+                            </span>
+                          ) : null}
+                          {entry.isVpnOrProxy ? (
+                            <Badge variant="destructive">
+                              VPN / Proxy
+                            </Badge>
+                          ) : null}
+                        </div>
                         <span className="text-muted-foreground text-xs">
-                          {entry.ipAddress ?? "Unknown location"}
-                          {" · Signed in "}
-                          {format(new Date(entry.createdAt), "MMM d, yyyy")}
+                          Signed in{" "}
+                          {format(new Date(entry.createdAt), "MMM d, yyyy, h:mm a")}
                         </span>
                       </div>
                       <Button
@@ -346,20 +518,18 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                         size="xs"
                         disabled={isBusy}
                         onClick={() => void revokeOne(entry)}>
-                        {isBusy ?
+                        {isBusy ? (
                           <Loader2Icon className="size-3 animate-spin" />
-                        : <XIcon
-                            data-icon="inline-start"
-                            className="size-3"
-                          />
-                        }
+                        ) : (
+                          <XIcon data-icon="inline-start" className="size-3" />
+                        )}
                         <span>Sign out</span>
                       </Button>
                     </li>
                   );
                 })}
               </ul>
-            }
+            )}
           </CardContent>
         </Card>
       </div>
@@ -368,3 +538,5 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
 };
 
 export default ProfileSecurity;
+
+

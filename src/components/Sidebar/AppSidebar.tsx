@@ -178,7 +178,7 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              isActive={isActivePath("/profile")}
+              isActive={isActivePath("/profile") || isActivePath("/profile/security")}
               render={
                 <Link
                   href={"/profile" as Route}

@@ -157,8 +157,6 @@ const EditWallpaperPage = async ({ params }: EditWallpaperPageProps) => {
               initialDescription={wallpaper.description ?? ""}
               initialCategoryId={wallpaper.categoryId ?? ""}
               initialTagIds={wallpaper.tags.map((tag) => tag.tagId)}
-              isApproved={wallpaper.isApproved}
-              initialIsPublic={wallpaper.isPublic}
               categories={categories}
               tags={tags}
             />

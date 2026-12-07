@@ -59,6 +59,24 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      // Client Hints: opt-in to high-entropy User-Agent Client Hints so
+      // session metadata (browser name/version, OS name/version, arch) can
+      // be captured reliably on session creation.
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Accept-CH",
+            value:
+              "Sec-CH-UA, Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness, Sec-CH-UA-Mobile, Sec-CH-UA-Model",
+          },
+          {
+            key: "Critical-CH",
+            value:
+              "Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version",
+          },
+        ],
+      },
     ];
   },
   devIndicators: {

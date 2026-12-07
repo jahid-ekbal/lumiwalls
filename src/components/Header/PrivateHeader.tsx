@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import ThemeToggleButton from "../Buttons/ThemeToggleButton";
 
 type Crumb = {
@@ -71,6 +71,17 @@ const buildBreadcrumbs = (pathname: string): Crumb[] => {
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
     acc += `/${segment}`;
+    // Collapse /profile/security into a single "Profile" breadcrumb.
+    if (segment === "profile" && segments[i + 1] === "security") {
+      continue;
+    }
+    if (segment === "security" && segments[i - 1] === "profile") {
+      crumbs.push({
+        label: "Profile",
+        href: i === segments.length - 1 ? undefined : (acc as Route),
+      });
+      continue;
+    }
     const isLast = i === segments.length - 1;
     const mapped = ROUTE_LABELS[segment];
     const label = mapped ?? (segment.length > 16 ? "Details" : segment);
@@ -85,6 +96,7 @@ const buildBreadcrumbs = (pathname: string): Crumb[] => {
 const PrivateHeader = () => {
   const { data: session, isPending } = authClient.useSession();
   const pathname = usePathname() ?? "/browse";
+  const router = useRouter();
 
   const user = session?.user;
   const isAdmin = user?.role === "admin";
@@ -93,7 +105,7 @@ const PrivateHeader = () => {
 
   const handleSignOut = async () => {
     await authClient.signOut();
-    window.location.href = "/";
+    router.push("/");
   };
 
   return (
