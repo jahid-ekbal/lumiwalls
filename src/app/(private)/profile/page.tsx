@@ -8,13 +8,12 @@ import type { Route } from "next";
 import Link from "next/link";
 import ProfileIdentity from "./_components/profile-identity";
 import ProfileSecurity from "./_components/profile-security";
-import ProfileWallpapers from "./_components/profile-wallpapers";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = createMetadata({
   title: "Profile",
-  description: "Your identity, wallpapers, boards, and account security on Lumiwalls",
+  description: "Your member identity and account security on Lumiwalls",
 });
 
 const firstParam = (
@@ -43,7 +42,7 @@ const ProfilePage = async ({ searchParams }: ProfilePageProps) => {
       <PageHeader
         eyebrow="Creator"
         title="Profile"
-        description="Your member identity, submissions, boards, download history, and account security."
+        description="Your member identity and account security on Lumiwalls."
       />
 
       <div className="border-border/60 bg-card/50 w-fit rounded-control border p-1">
@@ -72,12 +71,9 @@ const ProfilePage = async ({ searchParams }: ProfilePageProps) => {
         </div>
       </div>
 
-      {tab === "identity" && !session.user.mustChangePassword ?
-        <div className="grid gap-6">
-          <ProfileIdentity />
-          <ProfileWallpapers />
-        </div>
-      : <ProfileSecurity forceReset={forceReset} />}
+      {tab === "identity" && !session.user.mustChangePassword ? (
+        <ProfileIdentity />
+      ) : <ProfileSecurity forceReset={forceReset} />}
     </div>
   );
 };

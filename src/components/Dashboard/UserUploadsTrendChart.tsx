@@ -1,7 +1,6 @@
 "use client";
 
 import { Badge } from "@/components/shadcnui/badge";
-import { buttonVariants } from "@/components/shadcnui/button";
 import {
   Card,
   CardContent,
@@ -15,9 +14,6 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/shadcnui/chart";
-import { UploadIcon } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 export type UploadTrendPoint = {
@@ -55,12 +51,6 @@ const UserUploadsTrendChart = ({ data }: { data: UploadTrendPoint[] }) => {
             <p className="text-muted-foreground text-sm">
               No uploads in the last 30 days.
             </p>
-            <Link
-              href={"/upload/new" as Route}
-              className={buttonVariants({ size: "sm" })}>
-              <UploadIcon />
-              <span>Upload wallpaper</span>
-            </Link>
           </div>
         )}
         <ChartContainer

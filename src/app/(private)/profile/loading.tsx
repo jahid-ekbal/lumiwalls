@@ -1,4 +1,4 @@
-import { PageHeaderSkeleton, TableCardSkeleton } from "@/components/UI/Skeletons";
+import { PageHeaderSkeleton } from "@/components/UI/Skeletons";
 import { Card } from "@/components/shadcnui/card";
 import { Skeleton } from "@/components/shadcnui/skeleton";
 
@@ -30,7 +30,6 @@ const ProfileLoading = () => {
           </div>
         </div>
       </Card>
-      <TableCardSkeleton rows={5} />
     </div>
   );
 };

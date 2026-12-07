@@ -1,13 +1,10 @@
 import PageHeader from "@/components/UI/PageHeader";
-import { buttonVariants } from "@/components/shadcnui/button";
+import UploadWallpaperButton from "@/components/Buttons/UploadWallpaperButton";
 import { requireActiveUser } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import { createMetadata } from "@/lib/metadata";
 import { uploadSearchParamsSchema } from "@/lib/zodSchema";
 import { Prisma } from "@generated/prisma/client";
-import { UploadIcon } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
 import UploadCard from "./_components/upload-card";
 import UploadEmpty from "./_components/upload-empty";
 import UploadPagination from "./_components/upload-pagination";
@@ -111,14 +108,7 @@ const UploadPage = async ({ searchParams }: UploadPageProps) => {
         eyebrow="Submissions"
         title="My uploads"
         description="Track, edit, and manage the wallpapers you have shared. Approved wallpapers appear in Browse."
-        actions={
-          <Link
-            href={"/upload/new" as Route}
-            className={buttonVariants({ size: "sm" })}>
-            <UploadIcon data-icon="inline-start" />
-            Upload wallpaper
-          </Link>
-        }
+        actions={<UploadWallpaperButton />}
       />
 
       <UploadStatusTabs

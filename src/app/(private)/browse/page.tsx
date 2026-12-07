@@ -12,7 +12,7 @@ import type {
   BrowseWallpaper,
 } from "@/components/Browse/browse-types";
 import PageHeader from "@/components/UI/PageHeader";
-import { buttonVariants } from "@/components/shadcnui/button";
+import UploadWallpaperButton from "@/components/Buttons/UploadWallpaperButton";
 import { requireActiveUser } from "@/lib/auth/session";
 import {
   COLOR_BUCKETS,
@@ -23,9 +23,6 @@ import prisma from "@/lib/database/dbClient";
 import { createMetadata } from "@/lib/metadata";
 import { browseSearchParamsSchema } from "@/lib/zodSchema";
 import { Prisma } from "@generated/prisma/client";
-import { UploadIcon } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -523,14 +520,7 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
       <PageHeader
         title="Browse"
         description="Explore approved high-DPI wallpapers by aspect ratio, palette, category, creator, and curated sets."
-        actions={
-          <Link
-            href={"/upload/new" as Route}
-            className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            <UploadIcon data-icon="inline-start" />
-            Upload a wallpaper
-          </Link>
-        }
+        actions={<UploadWallpaperButton />}
       />
 
       <BrowseFilters

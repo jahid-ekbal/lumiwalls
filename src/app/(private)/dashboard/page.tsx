@@ -1,9 +1,5 @@
 import PageHeader from "@/components/UI/PageHeader";
-import { buttonVariants } from "@/components/shadcnui/button";
 import { createMetadata } from "@/lib/metadata";
-import { CompassIcon, UploadIcon } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import DashboardActivityFeed from "./_components/dashboard-activity-feed";
 import DashboardFavorites from "./_components/dashboard-favorites";
@@ -37,22 +33,6 @@ const DashboardPage = () => {
         eyebrow="Personal overview"
         title="Dashboard"
         description={`Your uploads, favorites, and activity over the last ${TREND_DAYS} days and beyond.`}
-        actions={
-          <>
-            <Link
-              href={"/browse" as Route}
-              className={buttonVariants({ variant: "outline", size: "sm" })}>
-              <CompassIcon data-icon="inline-start" />
-              Browse
-            </Link>
-            <Link
-              href={"/upload/new" as Route}
-              className={buttonVariants({ variant: "default", size: "sm" })}>
-              <UploadIcon data-icon="inline-start" />
-              Upload
-            </Link>
-          </>
-        }
       />
 
       <Suspense fallback={<StatsSkeleton />}>

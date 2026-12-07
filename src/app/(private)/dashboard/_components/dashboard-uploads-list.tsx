@@ -12,7 +12,7 @@ import { getActiveSession } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import { toImagePath } from "@/lib/imageUrl";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRightIcon, ImageIcon, UploadIcon } from "lucide-react";
+import { ArrowRightIcon, ImageIcon } from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -74,12 +74,6 @@ const DashboardUploadsList = async () => {
                 views.
               </p>
             </div>
-            <Link
-              href={"/upload/new" as Route}
-              className={buttonVariants({ size: "sm" })}>
-              <UploadIcon data-icon="inline-start" />
-              Upload wallpaper
-            </Link>
           </div>
         : <ul className="grid gap-2">
             {recentUploads.map((row) => {

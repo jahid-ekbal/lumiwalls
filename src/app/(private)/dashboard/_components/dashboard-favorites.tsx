@@ -74,12 +74,6 @@ const DashboardFavorites = async () => {
                 Save wallpapers while browsing to keep them within easy reach.
               </p>
             </div>
-            <Link
-              href={"/browse" as Route}
-              className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              Explore Browse
-              <ArrowRightIcon data-icon="inline-end" />
-            </Link>
           </div>
         : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {favorites.map((favorite) => {

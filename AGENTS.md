@@ -109,6 +109,10 @@ See existing examples under `src/components/Auth/`.
 - For a link that looks like a button, use `Link` with `buttonVariants` directly, not `Button` wrapping `Link`. Example: `<Link href="#" className={buttonVariants({ variant: "secondary", size: "sm" })}>Login</Link>` with `buttonVariants` imported from `@/components/shadcnui/button`.
 - **Icon rule:** every new `Button` and every `Link` styled with `buttonVariants` carries a relevant lucide icon. Inline start for actions (`data-icon="inline-start"`), inline end for forward CTAs (`data-icon="inline-end"`). The shipped Button primitive already supports these `data-icon` hooks.
 
+## Shared Components
+
+- **Shared Components Rule:** Whenever a UI component is used across multiple pages or routes, extract it into a reusable shared component instead of duplicating markup or styles per page. Keep shared components as the single source of truth for layout, styling, and behavior.
+
 ## Path aliases (`tsconfig.json`)
 
 - `@/*` → `./src/*`
