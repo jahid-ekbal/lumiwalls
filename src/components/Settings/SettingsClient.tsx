@@ -26,7 +26,7 @@ import {
 } from "@/components/shadcnui/field";
 import { Input } from "@/components/shadcnui/input";
 import { Textarea } from "@/components/shadcnui/textarea";
-import { authClient } from "@/lib/auth-client";
+import { signOutCurrentDevice } from "@/lib/auth-client";
 import {
   deleteOwnAccountSchema,
   profileHandleSchema,
@@ -142,8 +142,7 @@ const SettingsClient = ({
       toast.error(result.error);
       return;
     }
-    await authClient.signOut();
-    router.replace("/");
+    await signOutCurrentDevice();
   };
 
   return (

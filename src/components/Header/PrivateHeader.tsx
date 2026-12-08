@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/shadcnui/dropdown-menu";
 import { SidebarTrigger } from "@/components/shadcnui/sidebar";
-import { authClient } from "@/lib/auth-client";
+import { authClient, signOutCurrentDevice } from "@/lib/auth-client";
 import { initialsOf } from "@/lib/format";
 import { toImagePath } from "@/lib/imageUrl";
 import {
@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import ThemeToggleButton from "../Buttons/ThemeToggleButton";
 
 type Crumb = {
@@ -96,7 +96,6 @@ const buildBreadcrumbs = (pathname: string): Crumb[] => {
 const PrivateHeader = () => {
   const { data: session, isPending } = authClient.useSession();
   const pathname = usePathname() ?? "/browse";
-  const router = useRouter();
 
   const user = session?.user;
   const isAdmin = user?.role === "admin";
@@ -104,8 +103,7 @@ const PrivateHeader = () => {
   const crumbs = buildBreadcrumbs(pathname);
 
   const handleSignOut = async () => {
-    await authClient.signOut();
-    router.push("/");
+    await signOutCurrentDevice();
   };
 
   return (

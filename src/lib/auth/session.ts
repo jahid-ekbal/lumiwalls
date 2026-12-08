@@ -20,6 +20,7 @@ export const isBanActive = (user: {
 export const getActiveSession = cache(async () => {
   const session = await auth.api.getSession({
     headers: await headers(),
+    query: { disableCookieCache: true },
   });
   if (!session?.user?.id) {
     return null;

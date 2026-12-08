@@ -6,8 +6,18 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@/components/shadcnui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/shadcnui/alert-dialog";
 import { Badge } from "@/components/shadcnui/badge";
 import { Button } from "@/components/shadcnui/button";
+import { Checkbox } from "@/components/shadcnui/checkbox";
 import {
   Card,
   CardContent,
@@ -21,7 +31,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/shadcnui/field";
-import { authClient } from "@/lib/auth-client";
+import { authClient, signOutCurrentDevice } from "@/lib/auth-client";
 import { profilePasswordSchema } from "@/lib/zodSchema";
 import { completePasswordRotation } from "@/server/actions/profile";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -48,6 +58,8 @@ type AuthSession = NonNullable<ListSessionsResult["data"]>[number] & {
   deviceType?: string | null;
   isVpnOrProxy?: boolean | null;
 };
+
+type ConfirmKind = "allOthers" | "allDevices" | "selected" | null;
 
 const SESSION_METADATA_URL = "/api/profile/session-metadata";
 
@@ -223,6 +235,10 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
   const [currentToken, setCurrentToken] = useState<string | null>(null);
   const [revokingToken, setRevokingToken] = useState<string | null>(null);
   const [isRevokingOthers, setIsRevokingOthers] = useState(false);
+  const [isRevokingAllDevices, setIsRevokingAllDevices] = useState(false);
+  const [isRevokingSelected, setIsRevokingSelected] = useState(false);
+  const [selectedTokens, setSelectedTokens] = useState<Set<string>>(new Set());
+  const [confirmKind, setConfirmKind] = useState<ConfirmKind>(null);
   const [metadataSynced, setMetadataSynced] = useState(false);
 
   const loadSessions = useCallback(async () => {
@@ -230,8 +246,19 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
       authClient.listSessions(),
       authClient.getSession(),
     ]);
-    setSessions(listed.data ?? []);
+    const nextSessions = listed.data ?? [];
+    setSessions(nextSessions);
     setCurrentToken(current.data?.session?.token ?? null);
+    // Drop selections for sessions that no longer exist.
+    setSelectedTokens((prev) => {
+      const next = new Set(prev);
+      for (const token of next) {
+        if (!nextSessions.some((session) => session.token === token)) {
+          next.delete(token);
+        }
+      }
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -262,7 +289,6 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
     await completePasswordRotation();
     toast.success("Password updated and other sessions signed out");
     reset();
-    await loadSessions();
     if (forceReset) {
       router.replace("/browse");
     } else {
@@ -270,7 +296,41 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
     }
   };
 
+  const toggleSelection = useCallback((token: string) => {
+    setSelectedTokens((prev) => {
+      const next = new Set(prev);
+      if (next.has(token)) {
+        next.delete(token);
+      } else {
+        next.add(token);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    const all = (sessions ?? []).map((session) => session.token);
+    if (all.length > 0 && all.every((token) => selectedTokens.has(token))) {
+      setSelectedTokens(new Set());
+    } else {
+      setSelectedTokens(new Set(all));
+    }
+  }, [sessions, selectedTokens]);
+
+  const selectedCount = selectedTokens.size;
+  const includesCurrentDevice =
+    currentToken !== null && selectedTokens.has(currentToken);
+  const isAllSelected =
+    sessions !== null &&
+    sessions.length > 0 &&
+    sessions.every((session) => selectedTokens.has(session.token));
+
   const revokeOne = async (session: AuthSession) => {
+    const isCurrent = currentToken !== null && session.token === currentToken;
+    if (isCurrent) {
+      await signOutCurrentDevice();
+      return;
+    }
     setRevokingToken(session.token);
     const { error } = await authClient.revokeSession({
       token: session.token,
@@ -279,21 +339,83 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
       toast.error(mapAuthError(error.message));
     } else {
       toast.success("Signed out of that session");
+      setSelectedTokens((prev) => {
+        prev.delete(session.token);
+        return prev;
+      });
       await loadSessions();
+      router.refresh();
     }
     setRevokingToken(null);
   };
 
-  const revokeOthers = async () => {
+  const handleConfirmAllOthers = async () => {
     setIsRevokingOthers(true);
-    const { error } = await authClient.revokeOtherSessions();
-    if (error) {
-      toast.error(mapAuthError(error.message));
-    } else {
+    try {
+      const { error } = await authClient.revokeOtherSessions();
+      if (error) {
+        toast.error(mapAuthError(error.message));
+        return;
+      }
       toast.success("Signed out everywhere else");
+      setSelectedTokens(new Set());
       await loadSessions();
+      router.refresh();
+    } catch {
+      toast.error("Failed to sign out of other devices. Try again.");
+    } finally {
+      setIsRevokingOthers(false);
+      setConfirmKind(null);
     }
-    setIsRevokingOthers(false);
+  };
+
+  const handleConfirmAllDevices = async () => {
+    setIsRevokingAllDevices(true);
+    try {
+      const { error } = await authClient.revokeSessions();
+      if (error) {
+        toast.error(mapAuthError(error.message));
+        setIsRevokingAllDevices(false);
+        setConfirmKind(null);
+        return;
+      }
+      await signOutCurrentDevice(); // hard-redirects to the sign-in page
+    } catch {
+      toast.error("Failed to sign out of all devices. Try again.");
+    } finally {
+      setIsRevokingAllDevices(false);
+      setConfirmKind(null);
+    }
+  };
+
+  const revokeSelected = async () => {
+    const selected = Array.from(selectedTokens);
+    if (selected.length === 0) {
+      return;
+    }
+    setIsRevokingSelected(true);
+    try {
+      const otherTokens = selected.filter((token) => token !== currentToken);
+      await Promise.all(
+        otherTokens.map((token) => authClient.revokeSession({ token })),
+      );
+      if (includesCurrentDevice) {
+        await signOutCurrentDevice(); // hard-redirects to the sign-in page
+        return;
+      }
+      setSelectedTokens(new Set());
+      await loadSessions();
+      router.refresh();
+      toast.success(
+        `Signed out of ${selected.length} device${
+          selected.length === 1 ? "" : "s"
+        }`,
+      );
+    } catch {
+      toast.error("Failed to sign out the selected devices. Try again.");
+    } finally {
+      setIsRevokingSelected(false);
+    }
   };
 
   const deviceLabel = (entry: AuthSession): string => {
@@ -390,9 +512,7 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                   control={control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor={field.name}>
-                        Confirm password
-                      </FieldLabel>
+                      <FieldLabel htmlFor={field.name}>Confirm password</FieldLabel>
                       <PasswordInput
                         {...field}
                         id={field.name}
@@ -440,29 +560,93 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="mb-3">
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={isRevokingOthers || (sessions ?? []).length <= 1}
-                onClick={() => void revokeOthers()}>
-                {isRevokingOthers ? (
-                  <>
-                    <Loader2Icon className="animate-spin" />
-                    <span>Signing out</span>
-                  </>
-                ) : (
-                  <>
-                    <UsersIcon data-icon="inline-start" className="size-4" />
-                    <span>Sign out all others</span>
-                  </>
-                )}
-              </Button>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+              {selectedCount > 0 ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isRevokingSelected}
+                    onClick={toggleSelectAll}>
+                    {isAllSelected ? "Deselect all" : "Select all"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={isRevokingSelected}
+                    onClick={revokeSelected}>
+                    {isRevokingSelected ? (
+                      <>
+                        <Loader2Icon className="animate-spin" />
+                        <span>Signing out</span>
+                      </>
+                    ) : (
+                      <>
+                        Sign out selected ({selectedCount})
+                      </>
+                    )}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={
+                      isRevokingOthers ||
+                      isRevokingAllDevices ||
+                      (sessions ?? []).length <= 1
+                    }
+                    onClick={() => setConfirmKind("allOthers")}>
+                    {isRevokingOthers ? (
+                      <>
+                        <Loader2Icon className="animate-spin" />
+                        <span>Signing out</span>
+                      </>
+                    ) : (
+                      <>
+                        <UsersIcon data-icon="inline-start" className="size-4" />
+                        <span>Sign out all others</span>
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={
+                      isRevokingAllDevices ||
+                      isRevokingOthers ||
+                      !sessions ||
+                      sessions.length === 0
+                    }
+                    onClick={() => setConfirmKind("allDevices")}>
+                    {isRevokingAllDevices ? (
+                      <>
+                        <Loader2Icon className="animate-spin" />
+                        <span>Signing out</span>
+                      </>
+                    ) : (
+                      <>
+                        <UsersIcon data-icon="inline-start" className="size-4" />
+                        <span>Sign out all devices</span>
+                      </>
+                    )}
+                  </Button>
+                </>
+              )}
             </div>
+
             {sessions === null ? (
               <p className="text-muted-foreground text-sm">
                 Loading sessions.
+              </p>
+            ) : sessions.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                No active sessions.
               </p>
             ) : (
               <ul className="grid gap-2">
@@ -470,54 +654,67 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
                   const isCurrent =
                     currentToken !== null && entry.token === currentToken;
                   const isBusy = revokingToken === entry.token;
+                  const isSelected = selectedTokens.has(entry.token);
                   return (
                     <li
                       key={entry.token}
                       className="border-border/60 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-2.5">
-                      <div className="grid min-w-0 gap-0.5">
-                        <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                          {deviceLabel(entry)}
-                          {isCurrent ? (
-                            <Badge variant="secondary">This device</Badge>
-                          ) : null}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs tabular-nums">
-                          <span>
-                            {entry.ipAddress ? (
-                              <span className="text-foreground">{entry.ipAddress}</span>
-                            ) : (
-                              "Unknown IP"
-                            )}
+                      <div className="flex items-center gap-3">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleSelection(entry.token)}
+                          aria-label={`Select ${deviceLabel(entry)}`}
+                        />
+                        <div className="grid min-w-0 gap-0.5">
+                          <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                            {deviceLabel(entry)}
+                            {isCurrent ? (
+                              <Badge variant="secondary">This device</Badge>
+                            ) : null}
                           </span>
-                          {entry.osName || entry.deviceArch ? (
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs tabular-nums">
                             <span>
-                              {entry.osName}
-                              {entry.deviceArch ? ` (${entry.deviceArch})` : null}
+                              {entry.ipAddress ? (
+                                <span className="text-foreground">{entry.ipAddress}</span>
+                              ) : (
+                                "Unknown IP"
+                              )}
                             </span>
-                          ) : null}
-                          {entry.browserName || entry.browserVersion ? (
-                            <span>
-                              {entry.browserName}
-                              {entry.browserVersion ? ` ${entry.browserVersion}` : null}
-                            </span>
-                          ) : null}
-                          {entry.isVpnOrProxy ? (
-                            <Badge variant="destructive">
-                              VPN / Proxy
-                            </Badge>
-                          ) : null}
+                            {entry.osName || entry.deviceArch ? (
+                              <span>
+                                {entry.osName}
+                                {entry.deviceArch ? ` (${entry.deviceArch})` : null}
+                              </span>
+                            ) : null}
+                            {entry.browserName || entry.browserVersion ? (
+                              <span>
+                                {entry.browserName}
+                                {entry.browserVersion ? ` ${entry.browserVersion}` : null}
+                              </span>
+                            ) : null}
+                            {entry.isVpnOrProxy ? (
+                              <Badge variant="destructive">
+                                VPN / Proxy
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <span className="text-muted-foreground text-xs">
+                            Signed in{" "}
+                            {format(new Date(entry.createdAt), "MMM d, yyyy, h:mm a")}
+                          </span>
                         </div>
-                        <span className="text-muted-foreground text-xs">
-                          Signed in{" "}
-                          {format(new Date(entry.createdAt), "MMM d, yyyy, h:mm a")}
-                        </span>
                       </div>
                       <Button
                         type="button"
                         variant="destructive"
                         size="xs"
                         disabled={isBusy}
-                        onClick={() => void revokeOne(entry)}>
+                        onClick={() => void revokeOne(entry)}
+                        aria-label={
+                          isCurrent
+                            ? "Sign out of this device"
+                            : "Sign out of this session"
+                        }>
                         {isBusy ? (
                           <Loader2Icon className="size-3 animate-spin" />
                         ) : (
@@ -533,10 +730,78 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
           </CardContent>
         </Card>
       </div>
+
+      <AlertDialog
+        open={confirmKind === "allOthers" || confirmKind === "allDevices"}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmKind(null);
+          }
+        }}>
+        <AlertDialogContent>
+          {confirmKind === "allOthers" ? (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Sign out of all other devices?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Every session except the one you are using now will be
+                  revoked. You will stay signed in on this device.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isRevokingOthers}
+                  onClick={handleConfirmAllOthers}>
+                  {isRevokingOthers ? (
+                    <>
+                      <Loader2Icon className="animate-spin" />
+                      <span>Signing out</span>
+                    </>
+                  ) : (
+                    <>
+                      Sign out all others
+                    </>
+                  )}
+                </Button>
+              </AlertDialogFooter>
+            </>
+          ) : (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Sign out of all devices?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  All sessions for your account will be revoked and you will
+                  be signed out everywhere, including this device.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isRevokingAllDevices}
+                  onClick={handleConfirmAllDevices}>
+                  {isRevokingAllDevices ? (
+                    <>
+                      <Loader2Icon className="animate-spin" />
+                      <span>Signing out</span>
+                    </>
+                  ) : (
+                    <>
+                      Sign out all devices
+                    </>
+                  )}
+                </Button>
+              </AlertDialogFooter>
+            </>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
 
 export default ProfileSecurity;
-
-
