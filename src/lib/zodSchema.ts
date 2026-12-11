@@ -472,6 +472,12 @@ export type AnalyticsSearchParamsType = z.infer<
 >;
 
 // ── Profile ──────────────────────────────────────────
+export const settingsParamsSchema = z.object({
+  tab: z.enum(["general", "help"]).optional().default("general"),
+});
+
+export type SettingsParamsType = z.infer<typeof settingsParamsSchema>;
+
 export const profileParamsSchema = z.object({
   tab: z.enum(["identity", "security"]).optional().default("identity"),
 });

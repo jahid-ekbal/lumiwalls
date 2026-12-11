@@ -2,7 +2,10 @@ import AnalyticsClient from "@/components/Admin/AnalyticsClient";
 import { requireAdminUser } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import type { AnalyticsSearchParamsType } from "@/lib/zodSchema";
-import { buildTrend } from "../../_components/dashboard-utils";
+import {
+  buildEngagementTrend,
+  type DailyCountRow,
+} from "../../_components/dashboard-utils";
 
 type Props = {
   params: AnalyticsSearchParamsType;
@@ -41,8 +44,9 @@ const AnalyticsContent = async ({ params }: Props) => {
     downloadSum,
     categoryCount,
     tagCount,
-    trendWallpapers,
-    trendUsers,
+    viewDailyRows,
+    downloadDailyRows,
+    favoriteDailyRows,
     reportsByStatus,
     reportsByReason,
     queueReviews,
@@ -72,14 +76,33 @@ const AnalyticsContent = async ({ params }: Props) => {
     prisma.wallpaper.aggregate({ _sum: { downloadCount: true } }),
     prisma.category.count(),
     prisma.tag.count(),
-    prisma.wallpaper.findMany({
-      where: { createdAt: { gte: trendStart } },
-      select: { createdAt: true },
-    }),
-    prisma.user.findMany({
-      where: { createdAt: { gte: trendStart } },
-      select: { createdAt: true },
-    }),
+    prisma.$queryRaw<DailyCountRow[]>`
+      SELECT
+        to_char(date_trunc('day', "viewedAt"), 'YYYY-MM-DD') AS day,
+        COUNT(*)::int AS count
+      FROM "view_log"
+      WHERE "viewedAt" >= ${trendStart}
+      GROUP BY 1
+      ORDER BY 1
+    `,
+    prisma.$queryRaw<DailyCountRow[]>`
+      SELECT
+        to_char(date_trunc('day', "downloadedAt"), 'YYYY-MM-DD') AS day,
+        COUNT(*)::int AS count
+      FROM "download_log"
+      WHERE "downloadedAt" >= ${trendStart}
+      GROUP BY 1
+      ORDER BY 1
+    `,
+    prisma.$queryRaw<DailyCountRow[]>`
+      SELECT
+        to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS day,
+        COUNT(*)::int AS count
+      FROM "favorite"
+      WHERE "createdAt" >= ${trendStart}
+      GROUP BY 1
+      ORDER BY 1
+    `,
     prisma.report.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.report.groupBy({ by: ["reason"], _count: { _all: true } }),
     prisma.moderationQueue.findMany({
@@ -205,10 +228,12 @@ const AnalyticsContent = async ({ params }: Props) => {
         a.format.localeCompare(b.format),
     );
 
-  const trend = buildTrend(
-    trendWallpapers.map((row) => row.createdAt),
-    trendUsers.map((row) => row.createdAt),
+  const engagementTrend = buildEngagementTrend(
+    viewDailyRows,
+    downloadDailyRows,
+    favoriteDailyRows,
     now,
+    days,
   );
 
   const topUploaders = uploaderGroups
@@ -223,7 +248,7 @@ const AnalyticsContent = async ({ params }: Props) => {
   return (
     <AnalyticsClient
       params={params}
-      trend={trend}
+      engagementTrend={engagementTrend}
       stats={{
         users: userCount,
         wallpapers: wallpaperCount,

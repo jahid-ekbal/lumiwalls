@@ -25,7 +25,13 @@ const DashboardTrend = async () => {
     now,
   );
 
-  return <AdminTrendChart data={trend} />;
+  return (
+    <AdminTrendChart
+      data={trend}
+      title="Platform growth & intake"
+      description={`Daily uploads and new user registrations for the last ${TREND_DAYS} days`}
+    />
+  );
 };
 
 export default DashboardTrend;

@@ -24,7 +24,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/shadcnui/table";
-import AdminTrendChart from "@/components/Admin/AdminTrendChart";
+import AdminEngagementChart, {
+  type EngagementPoint,
+} from "@/components/Admin/AdminEngagementChart";
+import {
+  CategoryDistributionChart,
+  ModerationQueueChart,
+  StorageFormatChart,
+} from "@/components/Admin/AnalyticsBreakdownCharts";
+import { downloadCSV } from "@/components/Admin/csvExport";
 import { formatBytes } from "@/lib/format";
 import type { AnalyticsSearchParamsType } from "@/lib/zodSchema";
 import type { Route } from "next";
@@ -32,13 +40,6 @@ import Link from "next/link";
 import { useQueryState } from "nuqs";
 import { parseAsStringLiteral } from "nuqs";
 import { ArrowRightIcon, DownloadIcon } from "lucide-react";
-
-type TrendPoint = {
-  date: string;
-  label: string;
-  wallpapers: number;
-  users: number;
-};
 
 type TopWallpaper = {
   id: string;
@@ -88,7 +89,7 @@ type StorageSummary = {
 
 type Props = {
   params: AnalyticsSearchParamsType;
-  trend: TrendPoint[];
+  engagementTrend: EngagementPoint[];
   stats: {
     users: number;
     wallpapers: number;
@@ -119,29 +120,9 @@ type Props = {
   storage: StorageSummary;
 };
 
-const downloadCSV = (
-  filename: string,
-  header: string[],
-  rows: (string | number)[][],
-) => {
-  const escape = (value: string | number) => {
-    const text = String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  const csv = [header, ...rows]
-    .map((row) => row.map(escape).join(","))
-    .join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-};
-
 const AnalyticsClient = ({
   params,
-  trend,
+  engagementTrend,
   stats,
   reportsByStatus,
   reportsByReason,
@@ -215,9 +196,9 @@ const AnalyticsClient = ({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>Platform overview</CardTitle>
+              <CardTitle>Audience engagement</CardTitle>
               <CardDescription>
-                {`Last ${activeRange} days trend, all-time totals`}
+                {`Daily wallpaper views, downloads, and favorites for the last ${activeRange} days`}
               </CardDescription>
             </div>
             <Select
@@ -241,29 +222,34 @@ const AnalyticsClient = ({
             </Select>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-4">
-          <AdminTrendChart
-            data={trend}
-            description={`Daily totals for the last ${activeRange} days`}
+        <CardContent className="grid gap-5">
+          <AdminEngagementChart
+            data={engagementTrend}
+            days={Number(activeRange)}
           />
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            {[
-              { label: "Users", value: stats.users },
-              { label: "Wallpapers", value: stats.wallpapers },
-              { label: "Lifetime views", value: stats.views },
-              { label: "Lifetime downloads", value: stats.downloads },
-              { label: "Categories", value: stats.categories },
-              { label: "Tags", value: stats.tags },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="bg-muted rounded-2xl p-3">
-                <p className="text-muted-foreground text-xs">{item.label}</p>
-                <p className="text-xl font-semibold">
-                  {item.value.toLocaleString()}
-                </p>
-              </div>
-            ))}
+          <div className="border-border/60 grid gap-2 border-t pt-4">
+            <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+              All-time catalog & community totals
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              {[
+                { label: "Users", value: stats.users },
+                { label: "Wallpapers", value: stats.wallpapers },
+                { label: "Lifetime views", value: stats.views },
+                { label: "Lifetime downloads", value: stats.downloads },
+                { label: "Categories", value: stats.categories },
+                { label: "Tags", value: stats.tags },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="bg-muted rounded-2xl p-3">
+                  <p className="text-muted-foreground text-xs">{item.label}</p>
+                  <p className="text-xl font-semibold tabular-nums">
+                    {item.value.toLocaleString()}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -293,6 +279,7 @@ const AnalyticsClient = ({
                     ]),
                   )
                 }>
+                <DownloadIcon data-icon="inline-start" />
                 Export CSV
               </Button>
             </div>
@@ -346,6 +333,7 @@ const AnalyticsClient = ({
                     ]),
                   )
                 }>
+                <DownloadIcon data-icon="inline-start" />
                 Export CSV
               </Button>
             </div>
@@ -374,6 +362,9 @@ const AnalyticsClient = ({
             </Table>
           </CardContent>
         </Card>
+      </div>
+      <CategoryDistributionChart categories={topCategories} />
+      <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -395,6 +386,7 @@ const AnalyticsClient = ({
                     ]),
                   )
                 }>
+                <DownloadIcon data-icon="inline-start" />
                 Export CSV
               </Button>
             </div>
@@ -435,6 +427,7 @@ const AnalyticsClient = ({
                     topTags.map((item) => [item.name, item.slug, item.count]),
                   )
                 }>
+                <DownloadIcon data-icon="inline-start" />
                 Export CSV
               </Button>
             </div>
@@ -482,6 +475,7 @@ const AnalyticsClient = ({
                   ]),
                 )
               }>
+              <DownloadIcon data-icon="inline-start" />
               Export CSV
             </Button>
           </div>
@@ -520,10 +514,15 @@ const AnalyticsClient = ({
             <CardTitle>Moderation health</CardTitle>
             <CardDescription>Queue funnel plus review latency</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3">
-            <div className="flex flex-wrap gap-1">
-              <Badge variant="secondary">{`${stats.queuePending} pending`}</Badge>
-              <Badge variant="default">{`${stats.queueApproved} approved`}</Badge>
+          <CardContent className="grid gap-4">
+            <ModerationQueueChart
+              pending={stats.queuePending}
+              approved={stats.queueApproved}
+              rejected={stats.queueRejected}
+            />
+            <div className="flex flex-wrap gap-1.5">
+              <Badge variant="warning">{`${stats.queuePending} pending`}</Badge>
+              <Badge variant="success">{`${stats.queueApproved} approved`}</Badge>
               <Badge variant="destructive">{`${stats.queueRejected} rejected`}</Badge>
             </div>
             <p className="text-muted-foreground text-sm">
@@ -532,16 +531,21 @@ const AnalyticsClient = ({
             <p className="text-muted-foreground text-sm">
               {`Report latency: ${latency(stats.reportLatencyHours)}`}
             </p>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {reportsByStatus.map((row) => (
                 <Badge
                   key={row.status}
-                  variant="outline">
+                  variant={
+                    row.status === "RESOLVED" ? "success"
+                    : row.status === "PENDING" ?
+                      "warning"
+                    : "outline"
+                  }>
                   {`${row.status}: ${row.count}`}
                 </Badge>
               ))}
             </div>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {reportsByReason.map((row) => (
                 <Badge
                   key={row.reason}
@@ -561,14 +565,14 @@ const AnalyticsClient = ({
             <p className="text-muted-foreground text-sm">
               {`${stats.activeCollections} of ${stats.collections} collections active`}
             </p>
-            <div className="flex flex-wrap gap-1">
-              <Badge variant="secondary">{`${stats.placementsActive} placements active`}</Badge>
-              <Badge variant="outline">{`${stats.placementsUpcoming} upcoming`}</Badge>
+            <div className="flex flex-wrap gap-1.5">
+              <Badge variant="info">{`${stats.placementsActive} placements active`}</Badge>
+              <Badge variant="warning">{`${stats.placementsUpcoming} upcoming`}</Badge>
               <Badge variant="outline">{`${stats.placementsExpired} expired`}</Badge>
             </div>
-            <div className="flex flex-wrap gap-1">
-              <Badge variant="default">{`${stats.flaggedFeatured} featured`}</Badge>
-              <Badge variant="outline">{`${stats.flaggedPick} picks`}</Badge>
+            <div className="flex flex-wrap gap-1.5">
+              <Badge variant="bloom">{`${stats.flaggedFeatured} featured`}</Badge>
+              <Badge variant="secondary">{`${stats.flaggedPick} picks`}</Badge>
             </div>
             <div className="flex flex-wrap gap-2">
               <Link
@@ -654,10 +658,11 @@ const AnalyticsClient = ({
               </div>
             ))}
           </div>
-          <div className="grid gap-2">
+          <div className="grid gap-3">
             <p className="text-muted-foreground text-sm">
               {`By format (${storage.formatCount})`}
             </p>
+            <StorageFormatChart formats={storage.formats} />
             <Table>
               <TableHeader>
                 <TableRow>

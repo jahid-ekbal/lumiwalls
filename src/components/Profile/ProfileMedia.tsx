@@ -12,6 +12,7 @@ import {
 } from "@/components/shadcnui/dialog";
 import { authClient } from "@/lib/auth-client";
 import { formatBytes } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { ALLOWED_MIME_TYPES, MAX_UPLOAD_SIZE } from "@/lib/zodSchema";
 import {
   removeProfileImage,
@@ -26,15 +27,25 @@ import {
   XIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 type ProfileMediaProps = {
   kind: "avatar" | "banner";
   hasImage?: boolean;
+  isOwner?: boolean;
+  children?: ReactNode;
+  className?: string;
 };
 
-const ProfileMedia = ({ kind, hasImage = false }: ProfileMediaProps) => {
+const ProfileMedia = ({
+  kind,
+  hasImage = false,
+  isOwner = true,
+  children,
+  className,
+}: ProfileMediaProps) => {
   const router = useRouter();
   const [isSaving, setIsSaving] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -116,6 +127,10 @@ const ProfileMedia = ({ kind, hasImage = false }: ProfileMediaProps) => {
     setIsSaving(false);
   };
 
+  if (!isOwner) {
+    return <>{children}</>;
+  }
+
   return (
     <>
       <input
@@ -127,64 +142,74 @@ const ProfileMedia = ({ kind, hasImage = false }: ProfileMediaProps) => {
         aria-hidden={true}
       />
 
-      {kind === "avatar" ?
-        <div className="flex items-center gap-1">
-          <Button
+      {kind === "banner" ?
+        <div className={cn("relative size-full", className)}>
+          <button
             type="button"
-            variant="secondary"
-            size="icon-sm"
-            className="rounded-full shadow-sm"
-            aria-label="Change avatar"
             disabled={isSaving}
-            onClick={() => inputRef.current?.click()}>
-            {isSaving ?
-              <Loader2Icon className="animate-spin" />
-            : <CameraIcon />}
-          </Button>
+            aria-label="Click to edit banner image"
+            onClick={() => inputRef.current?.click()}
+            className="group/banner focus-visible:ring-ring relative block size-full cursor-pointer overflow-hidden text-left outline-none focus-visible:ring-3">
+            {children}
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral-950/0 transition-colors group-hover/banner:bg-neutral-950/35">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-neutral-950/80 px-3.5 py-1.5 text-xs font-medium text-white opacity-0 shadow-md backdrop-blur-sm transition-opacity group-hover/banner:opacity-100 group-focus-visible/banner:opacity-100">
+                {isSaving ?
+                  <Loader2Icon className="size-3.5 animate-spin" />
+                : <ImagePlusIcon className="size-3.5" />}
+                <span>{hasImage ? "Change banner" : "Add banner image"}</span>
+              </span>
+            </span>
+          </button>
+
+          {hasImage ?
+            <div className="absolute top-3 right-3 z-20">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="border border-white/15 bg-neutral-950/75 text-white backdrop-blur-sm hover:bg-neutral-900/90 hover:text-white"
+                aria-label="Remove banner"
+                disabled={isSaving}
+                onClick={() => void handleRemove()}>
+                <Trash2Icon
+                  data-icon="inline-start"
+                  className="size-4"
+                />
+                <span className="hidden sm:inline">Remove banner</span>
+              </Button>
+            </div>
+          : null}
+        </div>
+      : <div className={cn("relative inline-block", className)}>
+          <button
+            type="button"
+            disabled={isSaving}
+            aria-label="Click to edit avatar image"
+            onClick={() => inputRef.current?.click()}
+            className="group/avatar focus-visible:ring-ring relative block cursor-pointer rounded-full outline-none focus-visible:ring-3">
+            {children}
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-neutral-950/0 transition-colors group-hover/avatar:bg-neutral-950/55">
+              <span className="flex flex-col items-center gap-0.5 text-white opacity-0 transition-opacity group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100">
+                {isSaving ?
+                  <Loader2Icon className="size-5 animate-spin" />
+                : <CameraIcon className="size-5" />}
+                <span className="text-[10px] font-medium tracking-wide uppercase">
+                  Edit
+                </span>
+              </span>
+            </span>
+          </button>
+
           {hasImage ?
             <Button
               type="button"
               variant="secondary"
-              size="icon-sm"
-              className="rounded-full shadow-sm"
+              size="icon-xs"
+              className="ring-card absolute right-0 bottom-0 z-20 translate-x-1/4 translate-y-1/4 rounded-full shadow-sm ring-2"
               aria-label="Remove avatar"
               disabled={isSaving}
               onClick={() => void handleRemove()}>
-              <Trash2Icon className="size-3.5" />
-            </Button>
-          : null}
-        </div>
-      : <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="border border-white/15 bg-neutral-950/75 text-white backdrop-blur-sm hover:bg-neutral-900/90 hover:text-white"
-            disabled={isSaving}
-            onClick={() => inputRef.current?.click()}>
-            {isSaving ?
-              <Loader2Icon className="size-4 animate-spin" />
-            : <ImagePlusIcon
-                data-icon="inline-start"
-                className="size-4"
-              />
-            }
-            <span>Change banner</span>
-          </Button>
-          {hasImage ?
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="border border-white/15 bg-neutral-950/75 text-white backdrop-blur-sm hover:bg-neutral-900/90 hover:text-white"
-              aria-label="Remove banner"
-              disabled={isSaving}
-              onClick={() => void handleRemove()}>
-              <Trash2Icon
-                data-icon="inline-start"
-                className="size-4"
-              />
-              <span className="hidden sm:inline">Remove</span>
+              <Trash2Icon className="size-3" />
             </Button>
           : null}
         </div>
@@ -210,7 +235,7 @@ const ProfileMedia = ({ kind, hasImage = false }: ProfileMediaProps) => {
           </DialogHeader>
 
           {previewUrl ?
-            <div className="border-border/70 bg-muted/40 flex items-center justify-center overflow-hidden rounded-inset border p-4">
+            <div className="border-border/70 bg-muted/40 rounded-inset flex items-center justify-center overflow-hidden border p-4">
               {kind === "avatar" ?
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img

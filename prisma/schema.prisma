@@ -54,10 +54,11 @@ model User {
   banExpires         DateTime?
   mustChangePassword Boolean   @default(false)
 
-  bio       String?
-  location  String?
-  handle    String? @unique
-  bannerUrl String?
+  bio                String?
+  location           String?
+  handle             String? @unique
+  bannerUrl          String?
+  profileDecorations Json?
 
   wallpapers         Wallpaper[]         @relation("UploaderWallpapers")
   moderationReviews  ModerationQueue[]   @relation("ModerationReviewer")
@@ -288,6 +289,7 @@ model Favorite {
   @@id([userId, wallpaperId])
   @@index([wallpaperId])
   @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
   @@map("favorite")
 }
 

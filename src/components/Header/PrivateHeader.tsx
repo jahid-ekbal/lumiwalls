@@ -22,6 +22,7 @@ import { initialsOf } from "@/lib/format";
 import { toImagePath } from "@/lib/imageUrl";
 import {
   ChevronRightIcon,
+  HelpCircleIcon,
   LayoutDashboardIcon,
   LogOutIcon,
   SettingsIcon,
@@ -43,6 +44,7 @@ const ROUTE_LABELS: Record<string, string> = {
   dashboard: "Dashboard",
   profile: "Profile",
   settings: "Settings",
+  help: "Help",
   upload: "My uploads",
   new: "New upload",
   edit: "Edit upload",
@@ -226,6 +228,15 @@ const PrivateHeader = () => {
                     <Link href={"/settings" as Route}>
                       <SettingsIcon />
                       Settings
+                    </Link>
+                  }
+                />
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  render={
+                    <Link href={"/settings/help" as Route}>
+                      <HelpCircleIcon />
+                      Help guide
                     </Link>
                   }
                 />

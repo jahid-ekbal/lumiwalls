@@ -30,19 +30,9 @@ const CreatorProfileLoading = () => {
         </div>
       </Card>
 
-      <div className="grid gap-4">
-        <Skeleton className="h-6 w-32" />
-        <div className="columns-1 gap-3.5 sm:columns-2 lg:columns-3 xl:columns-4 2xl:columns-5">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div
-              key={index}
-              className="mb-3.5 grid break-inside-avoid gap-2">
-              <Skeleton className="aspect-4/5 w-full rounded-inset" />
-              <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="h-3 w-1/2" />
-            </div>
-          ))}
-        </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
       </div>
     </div>
   );

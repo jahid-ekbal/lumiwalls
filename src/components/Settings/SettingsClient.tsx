@@ -332,9 +332,9 @@ const SettingsClient = ({
                 className="h-auto justify-start gap-3 px-4 py-3 text-left">
                 <MoonStarIcon data-icon="inline-start" />
                 <span className="grid gap-0.5">
-                  <span className="font-medium">Cinematic dark</span>
+                  <span className="font-medium">Warm gallery dark</span>
                   <span className="text-xs opacity-75">
-                    Near-black canvas built for photography
+                    Chiaroscuro espresso canvas built for artwork
                   </span>
                 </span>
               </Button>
@@ -346,9 +346,9 @@ const SettingsClient = ({
                 className="h-auto justify-start gap-3 px-4 py-3 text-left">
                 <SunIcon data-icon="inline-start" />
                 <span className="grid gap-0.5">
-                  <span className="font-medium">Gallery light</span>
+                  <span className="font-medium">Parchment light</span>
                   <span className="text-xs opacity-75">
-                    Bright achromatic surface for daylight viewing
+                    Warm gallery parchment surface for daylight viewing
                   </span>
                 </span>
               </Button>

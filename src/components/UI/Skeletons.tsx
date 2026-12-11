@@ -128,16 +128,17 @@ export const AdminTablePageSkeleton = ({
 
 export const AdminAnalyticsSkeleton = () => (
   <div className="grid gap-6">
-    <PageHeaderSkeleton withAction={true} />
-    <StatGridSkeleton
-      count={4}
-      className="xl:grid-cols-4"
-    />
+    <PageHeaderSkeleton />
     <ChartCardSkeleton />
-    <div className="grid gap-4 lg:grid-cols-2">
-      <TableCardSkeleton rows={4} />
-      <TableCardSkeleton rows={4} />
+    <StatGridSkeleton
+      count={6}
+      className="xl:grid-cols-6"
+    />
+    <div className="grid gap-6 xl:grid-cols-2">
+      <TableCardSkeleton rows={5} />
+      <TableCardSkeleton rows={5} />
     </div>
+    <ChartCardSkeleton />
   </div>
 );
 

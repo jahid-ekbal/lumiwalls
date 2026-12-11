@@ -6,7 +6,7 @@ const ProfileLoading = () => {
   return (
     <div className="grid gap-6">
       <PageHeaderSkeleton />
-      <Skeleton className="h-10 w-52 rounded-control" />
+      <Skeleton className="rounded-control h-10 w-52" />
       <Card className="gap-0 overflow-hidden py-0">
         <Skeleton className="h-44 w-full rounded-none sm:h-52" />
         <div className="-mt-10 grid gap-4 px-4 pb-6 sm:px-6">
@@ -30,6 +30,10 @@ const ProfileLoading = () => {
           </div>
         </div>
       </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Skeleton className="h-36 w-full rounded-2xl" />
+        <Skeleton className="h-36 w-full rounded-2xl" />
+      </div>
     </div>
   );
 };

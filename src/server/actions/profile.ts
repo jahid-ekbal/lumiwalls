@@ -15,6 +15,10 @@ import {
   uploadWebpToS3,
 } from "@/lib/fileStorage";
 import { ensureHandle } from "@/lib/handle";
+import {
+  parseProfileDecorations,
+  profileDecorationsSchema,
+} from "@/lib/profileDecorations";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { detectImageFormat } from "@/lib/storage/fileValidation";
 import { SAFE_SHARP_OPTIONS } from "@/lib/storage/imageProcessor";
@@ -141,6 +145,135 @@ export async function updateProfileHandle(input: unknown) {
   }
   revalidatePath(`/u/${nextHandle}`);
   return { success: true as const, handle: nextHandle };
+}
+
+export async function saveInlineProfile(input: unknown) {
+  const session = await getActiveSession();
+  if (!session?.user) {
+    return { success: false as const, error: "You need to sign in first" };
+  }
+
+  const raw =
+    input && typeof input === "object" ?
+      (input as Record<string, unknown>)
+    : {};
+
+  const parsedIdentity = profileUpdateSchema.safeParse({
+    name: raw.name,
+    bio: raw.bio,
+    location: raw.location,
+  });
+  if (!parsedIdentity.success) {
+    return {
+      success: false as const,
+      error:
+        (parsedIdentity.error.issues[0]?.message as
+          ProfileActionError | undefined) ?? "Check the highlighted fields",
+    };
+  }
+
+  const parsedDecorations = profileDecorationsSchema.safeParse(raw.decorations);
+  if (!parsedDecorations.success) {
+    return {
+      success: false as const,
+      error:
+        parsedDecorations.error.issues[0]?.message ??
+        "Check your profile decorations before saving",
+    };
+  }
+
+  const currentUser = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, handle: true },
+  });
+  if (!currentUser) {
+    return { success: false as const, error: "Account not found" };
+  }
+
+  const previousHandle = currentUser.handle ?? null;
+  let nextHandle = previousHandle;
+
+  if (typeof raw.handle === "string") {
+    const parsedHandle = profileHandleSchema.safeParse({ handle: raw.handle });
+    if (!parsedHandle.success) {
+      return {
+        success: false as const,
+        error:
+          parsedHandle.error.issues[0]?.message ??
+          "Enter a valid lowercase handle",
+      };
+    }
+
+    if (parsedHandle.data.handle !== previousHandle) {
+      const rateCheck = await consumeRateLimit({
+        key: `handle:${session.user.id}`,
+        limit: 6,
+        windowMs: 60 * 60 * 1000,
+      });
+      if (!rateCheck.allowed) {
+        return {
+          success: false as const,
+          error: "Handle updated too often. Please wait before trying again.",
+        };
+      }
+
+      const existing = await prisma.user.findUnique({
+        where: { handle: parsedHandle.data.handle },
+        select: { id: true },
+      });
+      if (existing && existing.id !== session.user.id) {
+        return {
+          success: false as const,
+          error: "That handle is already taken",
+        };
+      }
+      nextHandle = parsedHandle.data.handle;
+    }
+  }
+
+  const saved = await prisma.user.update({
+    where: { id: session.user.id },
+    data: {
+      name: parsedIdentity.data.name,
+      bio: clearEmpty(parsedIdentity.data.bio),
+      location: clearEmpty(parsedIdentity.data.location),
+      ...(nextHandle && nextHandle !== previousHandle ?
+        { handle: nextHandle }
+      : {}),
+      profileDecorations:
+        parsedDecorations.data as unknown as Prisma.InputJsonValue,
+    },
+    select: {
+      name: true,
+      bio: true,
+      location: true,
+      handle: true,
+      profileDecorations: true,
+    },
+  });
+
+  const ensuredHandle = saved.handle ?? (await ensureHandle(session.user.id));
+
+  revalidatePath("/profile");
+  revalidatePath("/settings");
+  revalidatePath("/browse");
+  if (previousHandle) {
+    revalidatePath(`/u/${previousHandle}`);
+  }
+  if (ensuredHandle) {
+    revalidatePath(`/u/${ensuredHandle}`);
+  }
+
+  return {
+    success: true as const,
+    profile: {
+      name: saved.name,
+      bio: saved.bio ?? "",
+      location: saved.location ?? "",
+      handle: ensuredHandle,
+      decorations: parseProfileDecorations(saved.profileDecorations),
+    },
+  };
 }
 
 export async function updateProfileImage(formData: FormData) {
@@ -471,12 +604,10 @@ export async function toggleFollow(input: unknown) {
       });
       following = false;
     } catch (error) {
-      if (
-        !(
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2025"
-        )
-      ) {
+      if (!(
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2025"
+      )) {
         throw error;
       }
       following = false;
@@ -488,12 +619,10 @@ export async function toggleFollow(input: unknown) {
       });
       following = true;
     } catch (error) {
-      if (
-        !(
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2002"
-        )
-      ) {
+      if (!(
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      )) {
         throw error;
       }
       following = true;

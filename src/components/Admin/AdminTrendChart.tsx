@@ -39,9 +39,11 @@ const chartConfig = {
 
 const AdminTrendChart = ({
   data,
-  description = "Daily totals for the last 30 days",
+  title = "Platform growth & intake",
+  description = "Daily uploads and new user registrations for the last 30 days",
 }: {
   data: TrendPoint[];
+  title?: string;
   description?: string;
 }) => {
   const summaryId = useId();
@@ -53,7 +55,7 @@ const AdminTrendChart = ({
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="grid gap-1">
-          <CardTitle>Uploads and new users</CardTitle>
+          <CardTitle>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </div>
 
@@ -151,7 +153,8 @@ const AdminTrendChart = ({
                 />
                 <Area
                   dataKey="wallpapers"
-                  type="natural"
+                  type="monotone"
+                  animationDuration={250}
                   fill="var(--color-wallpapers)"
                   fillOpacity={0.28}
                   stroke="var(--color-wallpapers)"
@@ -159,7 +162,8 @@ const AdminTrendChart = ({
                 />
                 <Area
                   dataKey="users"
-                  type="natural"
+                  type="monotone"
+                  animationDuration={250}
                   fill="var(--color-users)"
                   fillOpacity={0.12}
                   stroke="var(--color-users)"
