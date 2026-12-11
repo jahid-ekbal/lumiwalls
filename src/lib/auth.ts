@@ -1,12 +1,13 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
-import { admin } from "better-auth/plugins";
+import { admin } from "better-auth/plugins/admin";
 import { hashPasswordFunction, verifyPasswordFunction } from "./argon2";
 import prisma from "./database/dbClient";
 import { serverEnv } from "./env/serverEnv";
 
 export const auth = betterAuth({
+  appName: "Lumiwalls",
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   baseURL: serverEnv.BETTER_AUTH_URL,
   secret: serverEnv.BETTER_AUTH_SECRET,
@@ -29,11 +30,15 @@ export const auth = betterAuth({
     ipAddress: {
       // Only the configured trusted header is ever read. Arbitrary client
       // injected headers are ignored, preventing IP spoofing.
-      ipAddressHeaders: serverEnv.TRUSTED_PROXY_HEADER
-        ? [serverEnv.TRUSTED_PROXY_HEADER]
+      ipAddressHeaders:
+        serverEnv.TRUSTED_PROXY_HEADER ?
+          [serverEnv.TRUSTED_PROXY_HEADER]
         : ["x-forwarded-for"],
-      trustedProxies: serverEnv.TRUSTED_PROXIES
-        ? serverEnv.TRUSTED_PROXIES.split(",").map((p) => p.trim()).filter(Boolean)
+      trustedProxies:
+        serverEnv.TRUSTED_PROXIES ?
+          serverEnv.TRUSTED_PROXIES.split(",")
+            .map((p) => p.trim())
+            .filter(Boolean)
         : undefined,
     },
   },
@@ -73,3 +78,5 @@ export const auth = betterAuth({
   ],
   plugins: [admin(), nextCookies()],
 });
+
+export type Session = typeof auth.$Infer.Session;

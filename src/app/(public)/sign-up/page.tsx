@@ -20,17 +20,17 @@ const SignUpPage = async () => {
 
   return (
     <AuthShell
-      title="Create your account"
-      description="Join Lumiwalls to curate boards and submit wallpapers"
+      title="Create Account ✨"
+      description="Join Lumiwalls to curate boards and share high-resolution wallpapers."
       footer={
-        <div className="flex justify-center gap-1 text-sm">
-          <span className="text-muted-foreground">Already have an account?</span>
+        <p>
+          Already have an account?{" "}
           <Link
             href="/"
-            className="font-medium underline-offset-4 hover:underline">
+            className="text-primary font-medium underline-offset-4 hover:underline">
             Sign in
           </Link>
-        </div>
+        </p>
       }>
       <SignUpForm />
     </AuthShell>

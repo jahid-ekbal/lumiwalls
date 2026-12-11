@@ -23,7 +23,8 @@ const WATCH_TAKE = 4;
 const WATCH_VISIBLE = 10;
 const WATCH_WINDOW_DAYS = 2;
 
-type WatchBadgeVariant = "outline" | "destructive" | "secondary";
+type WatchBadgeVariant =
+  "outline" | "destructive" | "secondary" | "info" | "warning" | "success";
 
 type WatchItem = {
   key: string;
@@ -85,7 +86,7 @@ const DashboardRecent = async () => {
         addSuffix: true,
       })}`,
       badgeLabel: "New account",
-      badgeVariant: "outline",
+      badgeVariant: "info",
       href: `/admin/users/${signup.id}` as Route,
     });
   }
@@ -101,7 +102,7 @@ const DashboardRecent = async () => {
         { addSuffix: true },
       )}`,
       badgeLabel: report.status === "PENDING" ? "Open report" : "Handled",
-      badgeVariant: report.status === "PENDING" ? "destructive" : "outline",
+      badgeVariant: report.status === "PENDING" ? "destructive" : "success",
       href: null,
     });
   }
@@ -117,7 +118,7 @@ const DashboardRecent = async () => {
         { addSuffix: true },
       )}`,
       badgeLabel: "Pending review",
-      badgeVariant: "secondary",
+      badgeVariant: "warning",
       href: "/admin/moderation?status=PENDING" as Route,
     });
   }

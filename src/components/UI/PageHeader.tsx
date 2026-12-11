@@ -45,7 +45,7 @@ const PageHeader = ({
           </div>
         : null}
         {eyebrow ?
-          <p className="text-eyebrow text-muted-foreground font-medium tracking-normal">
+          <p className="text-eyebrow text-primary font-semibold tracking-wide uppercase">
             {eyebrow}
           </p>
         : null}

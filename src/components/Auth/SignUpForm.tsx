@@ -2,6 +2,11 @@
 
 import PasswordInput from "@/components/Auth/PasswordInput";
 import {
+  AUTH_FIELD_LABEL_CLASS,
+  AUTH_INPUT_CLASS,
+  AUTH_PRIMARY_BUTTON_CLASS,
+} from "@/components/Auth/authShared";
+import {
   Alert,
   AlertDescription,
   AlertTitle,
@@ -66,7 +71,7 @@ const SignUpForm = () => {
   return (
     <form
       onSubmit={handleSubmit(signUpHandler)}
-      className="grid gap-5"
+      className="flex w-full flex-col gap-4 lg:gap-5"
       noValidate>
       <div
         aria-live="polite"
@@ -80,13 +85,19 @@ const SignUpForm = () => {
         : null}
       </div>
 
-      <FieldGroup>
+      <FieldGroup className="gap-4 lg:gap-5">
         <Controller
           name="name"
           control={control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Name</FieldLabel>
+            <Field
+              data-invalid={fieldState.invalid}
+              className="gap-2">
+              <FieldLabel
+                htmlFor={field.name}
+                className={AUTH_FIELD_LABEL_CLASS}>
+                Name
+              </FieldLabel>
               <Input
                 {...field}
                 id={field.name}
@@ -94,6 +105,7 @@ const SignUpForm = () => {
                 aria-invalid={fieldState.invalid}
                 placeholder="Your display name"
                 autoComplete="name"
+                className={AUTH_INPUT_CLASS}
               />
               {fieldState.invalid ?
                 <FieldError errors={[fieldState.error]} />
@@ -106,15 +118,22 @@ const SignUpForm = () => {
           name="email"
           control={control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Email</FieldLabel>
+            <Field
+              data-invalid={fieldState.invalid}
+              className="gap-2">
+              <FieldLabel
+                htmlFor={field.name}
+                className={AUTH_FIELD_LABEL_CLASS}>
+                Email
+              </FieldLabel>
               <Input
                 {...field}
                 id={field.name}
                 type="email"
                 aria-invalid={fieldState.invalid}
-                placeholder="you@example.com"
+                placeholder="Example@email.com"
                 autoComplete="email"
+                className={AUTH_INPUT_CLASS}
               />
               {fieldState.invalid ?
                 <FieldError errors={[fieldState.error]} />
@@ -127,14 +146,21 @@ const SignUpForm = () => {
           name="password"
           control={control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Password</FieldLabel>
+            <Field
+              data-invalid={fieldState.invalid}
+              className="gap-2">
+              <FieldLabel
+                htmlFor={field.name}
+                className={AUTH_FIELD_LABEL_CLASS}>
+                Password
+              </FieldLabel>
               <PasswordInput
                 {...field}
                 id={field.name}
                 aria-invalid={fieldState.invalid}
-                placeholder="Create a password (8+ characters)"
+                placeholder="At least 8 characters"
                 autoComplete="new-password"
+                className={AUTH_INPUT_CLASS}
               />
               {fieldState.invalid ?
                 <FieldError errors={[fieldState.error]} />
@@ -147,14 +173,21 @@ const SignUpForm = () => {
           name="confirmPassword"
           control={control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Confirm password</FieldLabel>
+            <Field
+              data-invalid={fieldState.invalid}
+              className="gap-2">
+              <FieldLabel
+                htmlFor={field.name}
+                className={AUTH_FIELD_LABEL_CLASS}>
+                Confirm password
+              </FieldLabel>
               <PasswordInput
                 {...field}
                 id={field.name}
                 aria-invalid={fieldState.invalid}
-                placeholder="Re-enter your password"
+                placeholder="Confirm your password"
                 autoComplete="new-password"
+                className={AUTH_INPUT_CLASS}
               />
               {fieldState.invalid ?
                 <FieldError errors={[fieldState.error]} />
@@ -165,7 +198,7 @@ const SignUpForm = () => {
       </FieldGroup>
 
       <Button
-        className="w-full"
+        className={AUTH_PRIMARY_BUTTON_CLASS}
         type="submit"
         disabled={isSubmitting}>
         {isSubmitting ?
@@ -178,7 +211,7 @@ const SignUpForm = () => {
           </>
         : <>
             <UserPlusIcon data-icon="inline-start" />
-            Sign Up
+            Sign up
           </>
         }
       </Button>

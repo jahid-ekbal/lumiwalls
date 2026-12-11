@@ -52,6 +52,7 @@ const DashboardStats = async () => {
       value: totalWallpapers,
       hint: "Wallpapers you uploaded",
       icon: ImagesIcon,
+      tone: "poppy" as const,
       href: "/upload" as Route,
     },
     {
@@ -59,6 +60,7 @@ const DashboardStats = async () => {
       value: pendingWallpapers,
       hint: "Awaiting moderation before Browse",
       icon: ClockIcon,
+      tone: "gold" as const,
       href: "/upload?status=pending" as Route,
     },
     {
@@ -66,6 +68,7 @@ const DashboardStats = async () => {
       value: viewAggregate._sum.viewCount ?? 0,
       hint: "Sum across your uploads",
       icon: EyeIcon,
+      tone: "iris" as const,
       href: "/browse?sort=views" as Route,
     },
     {
@@ -73,6 +76,7 @@ const DashboardStats = async () => {
       value: downloadAggregate._sum.downloadCount ?? 0,
       hint: "Sum across your uploads",
       icon: DownloadIcon,
+      tone: "leaf" as const,
       href: "/browse?sort=downloads" as Route,
     },
     {
@@ -80,6 +84,7 @@ const DashboardStats = async () => {
       value: favoriteCount,
       hint: "Wallpapers you saved",
       icon: HeartIcon,
+      tone: "rose" as const,
       href: "/profile?tab=favorites" as Route,
     },
   ];
@@ -93,6 +98,7 @@ const DashboardStats = async () => {
           value={stat.value}
           hint={stat.hint}
           icon={stat.icon}
+          tone={stat.tone}
           href={stat.href}
         />
       ))}

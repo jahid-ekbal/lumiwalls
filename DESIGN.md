@@ -1,16 +1,16 @@
 # Lumiwalls Design System (`DESIGN.md`)
 
-Hybrid specification combining Lumiwalls' achromatic cinematic gallery palette (`PRODUCT.md`) with Pinterest discovery geometry (`docs/pinterest-design.md`) and `base-luma` `@base-ui/react` primitives (`src/app/globals.css`).
+Hybrid specification combining Lumiwalls' botanical floral still-life palette (derived from `public/images/login-art.jpg`) with Pinterest discovery geometry (`docs/pinterest-design.md`) and `base-luma` `@base-ui/react` primitives (`src/app/globals.css`).
 
 ---
 
 ## 1. Visual World & Theme Parity
 
 - **Mode split**: Experience (Browse, Collections, Lightbox, Creator Profiles) and Operate (Dashboard, Upload, Settings, Admin).
-- **Dark-first + full Light parity**: Near-black base canvas (`oklch(0.105 0 0)`) and elevated neutral dark surfaces (`oklch(0.165 0 0)`), paired with full high-contrast light mode surfaces (`oklch(1 0 0)` canvas, `oklch(0.97 0 0)` cards).
+- **Dark-first + full Light parity**: Warm chiaroscuro espresso dark canvas (`oklch(0.165 0.016 70)`) and elevated espresso card surfaces (`oklch(0.205 0.018 70)`), paired with warm linen parchment light surfaces (`oklch(0.98 0.01 82)` canvas, `oklch(0.994 0.005 82)` cards), anchored by Poppy Vermilion (`--primary`), Iris Cobalt (`--info`), Marigold Gold (`--warning`), Botanical Green (`--success`), and Blush Rose (`--bloom`).
 - **Single-elevation rule**: Choose either a hairline border (`border-border/70`) or scrim/backdrop elevation, never double heavy drop shadows over bordered cards.
 - **Immersive image-over-scrim contrast**: Any overlay controls sitting atop photography use explicit high-contrast dark scrims (`bg-neutral-950/75 text-white ring-white/15`) so icons and actions remain readable in both Light and Dark themes.
-- **Strict privacy showcase**: Unauthenticated entry surfaces (`/`, `/sign-up`, `/forgot-password`) use pure typographic and `.ambient-wash` presentation with zero uploaded wallpaper previews.
+- **Showcase auth parity**: Public entry screens (`/`, `/sign-up`, `/forgot-password`) present the botanical still-life split layout with an interactive light/dark `ThemeToggleButton` and `.ambient-wash` glow, without exposing uploaded user gallery previews.
 
 ## 2. Layout & Full-Width Fluid Canvas
 

@@ -1,20 +1,7 @@
 import AmbientBackground from "@/components/Ambient/AmbientBackground";
 import Brand from "@/components/Brand/Brand";
 import ThemeToggleButton from "@/components/Buttons/ThemeToggleButton";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/shadcnui/card";
-import {
-  FolderHeartIcon,
-  ShieldCheckIcon,
-  SlidersHorizontalIcon,
-  SparklesIcon,
-} from "lucide-react";
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 type AuthShellProps = {
@@ -24,113 +11,68 @@ type AuthShellProps = {
   footer?: ReactNode;
 };
 
-const HIGHLIGHTS = [
-  {
-    icon: ShieldCheckIcon,
-    title: "Curated moderation queue",
-    detail: "Every wallpaper is reviewed for clarity, framing, and safe file validation.",
-  },
-  {
-    icon: SlidersHorizontalIcon,
-    title: "Aspect and color discovery",
-    detail: "Filter by natural proportions, dominant palette hexes, tags, and creators.",
-  },
-  {
-    icon: FolderHeartIcon,
-    title: "Personal boards and sets",
-    detail: "Pin favorites into private or member-shared boards with instant high-DPI downloads.",
-  },
-] as const;
-
 const AuthShell = ({
   title,
   description,
   children,
   footer,
 }: AuthShellProps) => {
+  const currentYear = new Date().getFullYear();
+
   return (
-    <div className="bg-background relative isolate min-h-dvh w-full overflow-hidden">
+    <div className="auth-shell-radii bg-background text-foreground relative isolate min-h-dvh w-full overflow-x-hidden">
       <AmbientBackground />
+      <main className="mx-auto grid min-h-dvh w-full max-w-[1728px] grid-cols-1 content-start gap-5 p-5 min-[375px]:p-6 min-[390px]:gap-[27px] lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:content-stretch lg:gap-x-8 lg:gap-y-4 lg:p-8">
+        <div className="flex w-full items-center justify-between gap-3 lg:col-start-1 lg:row-start-1">
+          <Brand />
+          <ThemeToggleButton
+            variant="outline"
+            showLabel={true}
+            className="rounded-full"
+          />
+        </div>
 
-      <div className="absolute top-4 right-4 z-20">
-        <ThemeToggleButton />
-      </div>
-
-      <main className="grid min-h-dvh w-full items-center gap-10 px-4 py-12 sm:px-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,28rem)] lg:gap-14 lg:px-14">
-        <section
-          aria-label="Lumiwalls gallery overview"
-          className="hidden flex-col justify-between gap-8 lg:flex">
-          <div className="grid gap-4">
-            <Brand className="w-fit justify-start" />
-            <h1 className="font-heading text-display max-w-2xl font-semibold tracking-tight text-balance">
-              Light up your screen.
-            </h1>
-            <p className="text-body-sm text-muted-foreground max-w-xl leading-relaxed text-pretty">
-              Lumiwalls is a private, curated wallpaper gallery built for
-              high-resolution displays. Sign in to explore curated boards,
-              creator streams, and full-size originals.
-            </p>
-          </div>
-
-          <div className="border-border/70 bg-card/55 relative grid gap-5 overflow-hidden rounded-surface border p-7 backdrop-blur-md">
-            <div className="flex items-center gap-3">
-              <span className="bg-muted text-foreground ring-border/70 inline-flex size-10 items-center justify-center rounded-full ring-1">
-                <SparklesIcon
-                  aria-hidden="true"
-                  className="size-4"
-                />
-              </span>
-              <div>
-                <p className="font-heading text-h2 font-medium">
-                  Crafted for high-DPI displays
-                </p>
-                <p className="text-caption text-muted-foreground">
-                  Members-only gallery with full resolution downloads
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              {HIGHLIGHTS.map((item) => (
-                <div
-                  key={item.title}
-                  className="border-border/60 bg-background/45 flex flex-col gap-2 rounded-inset border p-4">
-                  <item.icon
-                    aria-hidden="true"
-                    className="text-foreground size-4"
-                  />
-                  <h2 className="text-sm font-semibold">{item.title}</h2>
-                  <p className="text-caption text-muted-foreground leading-relaxed">
-                    {item.detail}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <div className="ring-border/70 relative h-[180px] w-full overflow-hidden rounded-[20px] shadow-sm ring-1 sm:h-[240px] md:h-[260px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-full lg:min-h-[calc(100dvh-4rem)] lg:rounded-[24px]">
+          <Image
+            src="/images/login-art.jpg"
+            alt="Botanical floral still life artwork"
+            fill={true}
+            priority={true}
+            sizes="(max-width: 1023px) calc(100vw - 48px), 50vw"
+            className="object-cover"
+          />
+        </div>
 
         <section
           aria-label={title}
-          className="mx-auto w-full max-w-md lg:max-w-none">
-          <Card className="border-border/70 bg-card/90 backdrop-blur-md">
-            <CardHeader className="gap-2 text-center">
-              <Brand className="lg:hidden" />
-              <CardTitle className="text-h2 font-semibold tracking-tight">
-                {title}
-              </CardTitle>
-              <CardDescription className="text-pretty">
-                {description}
-              </CardDescription>
-            </CardHeader>
+          className="flex flex-1 flex-col items-center justify-between lg:col-start-1 lg:row-start-2">
+          <div
+            aria-hidden="true"
+            className="hidden lg:block lg:h-2"
+          />
 
-            <CardContent>{children}</CardContent>
+          <div className="flex w-full max-w-[388px] flex-col gap-5 lg:my-auto lg:gap-10">
+            <header className="flex flex-col gap-3 lg:gap-6">
+              <h1 className="text-foreground text-[24px] leading-none font-semibold tracking-[0.24px] lg:text-[36px] lg:tracking-[0.36px]">
+                {title}
+              </h1>
+              <p className="text-muted-foreground text-[15px] leading-[1.6] tracking-[0.15px] lg:text-[20px] lg:tracking-[0.2px]">
+                {description}
+              </p>
+            </header>
+
+            {children}
 
             {footer ?
-              <CardFooter className="border-border/50 flex-col gap-2 border-t pt-5">
+              <div className="text-muted-foreground pt-0.5 text-center text-[15px] leading-[1.6] tracking-[0.15px] lg:pt-2 lg:text-[18px] lg:tracking-[0.18px]">
                 {footer}
-              </CardFooter>
+              </div>
             : null}
-          </Card>
+          </div>
+
+          <footer className="text-muted-foreground pt-4 pb-1 text-center text-[14px] leading-none tracking-[0.14px] lg:pt-6 lg:pb-0 lg:text-[16px] lg:tracking-[0.16px]">
+            &copy; {currentYear} LUMIWALLS. ALL RIGHTS RESERVED
+          </footer>
         </section>
       </main>
     </div>

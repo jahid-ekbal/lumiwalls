@@ -2,6 +2,12 @@
 
 import PasswordInput from "@/components/Auth/PasswordInput";
 import {
+  AUTH_FIELD_LABEL_CLASS,
+  AUTH_INPUT_CLASS,
+  AUTH_PRIMARY_BUTTON_CLASS,
+  isSafeCallbackUrl,
+} from "@/components/Auth/authShared";
+import {
   Alert,
   AlertDescription,
   AlertTitle,
@@ -21,17 +27,11 @@ import { signInSchema, type SignInType } from "@/lib/zodSchema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircleIcon, Loader2Icon, LockIcon } from "lucide-react";
 import type { Route } from "next";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-
-const isSafeCallbackUrl = (value: string | null): value is Route => {
-  if (!value) return false;
-  if (!value.startsWith("/") || value.startsWith("//")) return false;
-  if (value.startsWith("/api")) return false;
-  return true;
-};
 
 const SignInForm = () => {
   const { replace } = useRouter();
@@ -63,7 +63,8 @@ const SignInForm = () => {
     });
 
     if (error) {
-      const message = error.message ?? "Unable to sign in. Check your credentials.";
+      const message =
+        error.message ?? "Unable to sign in. Check your credentials.";
       setFormError(message);
       toast.error(message);
       return;
@@ -86,7 +87,7 @@ const SignInForm = () => {
   return (
     <form
       onSubmit={handleSubmit(signInHandler)}
-      className="grid gap-5"
+      className="flex w-full flex-col gap-4 lg:gap-6"
       noValidate>
       <div
         aria-live="polite"
@@ -100,20 +101,27 @@ const SignInForm = () => {
         : null}
       </div>
 
-      <FieldGroup>
+      <FieldGroup className="gap-4 lg:gap-6">
         <Controller
           name="email"
           control={control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Email</FieldLabel>
+            <Field
+              data-invalid={fieldState.invalid}
+              className="gap-2">
+              <FieldLabel
+                htmlFor={field.name}
+                className={AUTH_FIELD_LABEL_CLASS}>
+                Email
+              </FieldLabel>
               <Input
                 {...field}
                 id={field.name}
                 type="email"
                 aria-invalid={fieldState.invalid}
-                placeholder="you@example.com"
+                placeholder="Example@email.com"
                 autoComplete="email"
+                className={AUTH_INPUT_CLASS}
               />
               {fieldState.invalid ?
                 <FieldError errors={[fieldState.error]} />
@@ -126,14 +134,21 @@ const SignInForm = () => {
           name="password"
           control={control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Password</FieldLabel>
+            <Field
+              data-invalid={fieldState.invalid}
+              className="gap-2">
+              <FieldLabel
+                htmlFor={field.name}
+                className={AUTH_FIELD_LABEL_CLASS}>
+                Password
+              </FieldLabel>
               <PasswordInput
                 {...field}
                 id={field.name}
                 aria-invalid={fieldState.invalid}
-                placeholder="Enter your password"
+                placeholder="At least 8 characters"
                 autoComplete="current-password"
+                className={AUTH_INPUT_CLASS}
               />
               {fieldState.invalid ?
                 <FieldError errors={[fieldState.error]} />
@@ -141,29 +156,40 @@ const SignInForm = () => {
             </Field>
           )}
         />
+      </FieldGroup>
 
+      <div className="flex items-center justify-between gap-3">
         <Controller
           name="rememberMe"
           control={control}
           render={({ field }) => (
-            <Field orientation="horizontal">
+            <Field
+              orientation="horizontal"
+              className="w-auto gap-2">
               <Checkbox
                 id={field.name}
                 checked={field.value}
                 onCheckedChange={field.onChange}
+                className="border-border bg-card dark:bg-input/60"
               />
               <Label
                 htmlFor={field.name}
-                className="text-sm font-normal">
+                className="text-muted-foreground text-[13px] font-normal lg:text-[14px]">
                 Remember me
               </Label>
             </Field>
           )}
         />
-      </FieldGroup>
+
+        <Link
+          href={"/forgot-password" as Route}
+          className="text-primary text-[14px] leading-none font-medium tracking-[0.14px] underline-offset-4 hover:underline lg:text-[16px] lg:tracking-[0.16px]">
+          Forgot Password?
+        </Link>
+      </div>
 
       <Button
-        className="w-full"
+        className={AUTH_PRIMARY_BUTTON_CLASS}
         type="submit"
         disabled={isSubmitting}>
         {isSubmitting ?
@@ -176,7 +202,7 @@ const SignInForm = () => {
           </>
         : <>
             <LockIcon data-icon="inline-start" />
-            Sign In
+            Sign in
           </>
         }
       </Button>

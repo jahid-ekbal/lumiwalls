@@ -2,7 +2,6 @@ import AuthShell from "@/components/Auth/AuthShell";
 import SignInForm from "@/components/Auth/SignInForm";
 import { getActiveSession } from "@/lib/auth/session";
 import { createMetadata } from "@/lib/metadata";
-import type { Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -22,26 +21,17 @@ const HomePage = async () => {
 
   return (
     <AuthShell
-      title="Welcome back"
-      description="Sign in to browse, save, and upload wallpapers"
+      title="Welcome Back 👋"
+      description="Today is a new day for your screen. Sign in to explore Lumiwalls."
       footer={
-        <>
-          <div className="flex justify-center gap-1 text-sm">
-            <span className="text-muted-foreground">
-              Don&apos;t have an account?
-            </span>
-            <Link
-              href="/sign-up"
-              className="font-medium underline-offset-4 hover:underline">
-              Create one
-            </Link>
-          </div>
+        <p>
+          Don&apos;t you have an account?{" "}
           <Link
-            href={"/forgot-password" as Route}
-            className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline">
-            Need help signing in?
+            href="/sign-up"
+            className="text-primary font-medium underline-offset-4 hover:underline">
+            Sign up
           </Link>
-        </>
+        </p>
       }>
       <Suspense fallback={null}>
         <SignInForm />

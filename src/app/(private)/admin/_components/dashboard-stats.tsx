@@ -34,6 +34,7 @@ const DashboardStats = async () => {
       value: totalUsers,
       hint: "Registered accounts",
       icon: UsersIcon,
+      tone: "iris" as const,
       href: "/admin/users" as const,
     },
     {
@@ -41,6 +42,7 @@ const DashboardStats = async () => {
       value: totalWallpapers,
       hint: "Uploaded wallpapers",
       icon: ImagesIcon,
+      tone: "poppy" as const,
       href: "/admin/moderation" as const,
     },
     {
@@ -48,6 +50,7 @@ const DashboardStats = async () => {
       value: pendingCount,
       hint: "Awaiting review",
       icon: HourglassIcon,
+      tone: "gold" as const,
       href: "/admin/moderation" as const,
     },
     {
@@ -55,6 +58,7 @@ const DashboardStats = async () => {
       value: viewAggregate._sum.viewCount ?? 0,
       hint: "Sum of wallpaper views",
       icon: EyeIcon,
+      tone: "leaf" as const,
       href: "/admin/analytics" as const,
     },
     {
@@ -62,6 +66,7 @@ const DashboardStats = async () => {
       value: downloadAggregate._sum.downloadCount ?? 0,
       hint: "Sum of wallpaper downloads",
       icon: DownloadIcon,
+      tone: "rose" as const,
       href: "/admin/analytics" as const,
     },
     {
@@ -69,6 +74,7 @@ const DashboardStats = async () => {
       value: categoryCount + tagCount,
       hint: `${categoryCount} categories, ${tagCount} tags`,
       icon: TagsIcon,
+      tone: "iris" as const,
       href: "/admin/categories" as const,
     },
   ];
@@ -82,6 +88,7 @@ const DashboardStats = async () => {
           value={stat.value}
           hint={stat.hint}
           icon={stat.icon}
+          tone={stat.tone}
           href={stat.href}
         />
       ))}

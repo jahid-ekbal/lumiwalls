@@ -41,18 +41,26 @@ const STATUS_META: Record<
   AppStatus,
   {
     label: string;
-    variant: "default" | "secondary" | "destructive" | "outline";
+    variant:
+      | "default"
+      | "secondary"
+      | "destructive"
+      | "outline"
+      | "success"
+      | "warning"
+      | "info"
+      | "bloom";
     icon?: typeof CheckCircle2Icon;
   }
 > = {
   APPROVED: {
     label: "Approved",
-    variant: "default",
+    variant: "success",
     icon: CheckCircle2Icon,
   },
   PENDING: {
     label: "Pending review",
-    variant: "secondary",
+    variant: "warning",
     icon: ClockIcon,
   },
   REJECTED: {
@@ -62,7 +70,7 @@ const STATUS_META: Record<
   },
   RESOLVED: {
     label: "Resolved",
-    variant: "default",
+    variant: "success",
     icon: CheckCircle2Icon,
   },
   DISMISSED: {
@@ -72,7 +80,7 @@ const STATUS_META: Record<
   },
   ACTIVE: {
     label: "Active",
-    variant: "default",
+    variant: "success",
   },
   INACTIVE: {
     label: "Inactive",
@@ -85,7 +93,7 @@ const STATUS_META: Record<
   },
   PUBLIC: {
     label: "Public",
-    variant: "secondary",
+    variant: "info",
     icon: GlobeIcon,
   },
   PRIVATE: {

@@ -1,8 +1,8 @@
-import { mergeProps } from "@base-ui/react/merge-props"
-import { useRender } from "@base-ui/react/use-render"
-import { cva, type VariantProps } from "class-variance-authority"
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
+import { cva, type VariantProps } from "class-variance-authority";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
   "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-badge border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
@@ -14,6 +14,13 @@ const badgeVariants = cva(
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:
           "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+        success:
+          "border-success/25 bg-success/14 text-success focus-visible:ring-success/25 dark:border-success/30 dark:bg-success/16 [a]:hover:bg-success/22 dark:[a]:hover:bg-success/25",
+        warning:
+          "border-warning/25 bg-warning/14 text-warning focus-visible:ring-warning/25 dark:border-warning/30 dark:bg-warning/16 [a]:hover:bg-warning/22 dark:[a]:hover:bg-warning/25",
+        info: "border-info/25 bg-info/14 text-info focus-visible:ring-info/25 dark:border-info/30 dark:bg-info/16 [a]:hover:bg-info/22 dark:[a]:hover:bg-info/25",
+        bloom:
+          "border-bloom/25 bg-bloom/14 text-bloom focus-visible:ring-bloom/25 dark:border-bloom/30 dark:bg-bloom/16 [a]:hover:bg-bloom/22 dark:[a]:hover:bg-bloom/25",
         outline:
           "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost:
@@ -24,8 +31,8 @@ const badgeVariants = cva(
     defaultVariants: {
       variant: "default",
     },
-  }
-)
+  },
+);
 
 function Badge({
   className,
@@ -39,14 +46,14 @@ function Badge({
       {
         className: cn(badgeVariants({ variant }), className),
       },
-      props
+      props,
     ),
     render,
     state: {
       slot: "badge",
       variant,
     },
-  })
+  });
 }
 
-export { Badge, badgeVariants }
+export { Badge, badgeVariants };
