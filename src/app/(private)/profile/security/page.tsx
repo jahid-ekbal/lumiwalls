@@ -1,5 +1,5 @@
 import { requireActiveUser } from "@/lib/auth/session";
-import ProfileSecurity from "@/app/(private)/profile/_components/profile-security";
+import ProfileSecurity from "@/components/Profile/ProfileSecurity";
 
 export const dynamic = "force-dynamic";
 

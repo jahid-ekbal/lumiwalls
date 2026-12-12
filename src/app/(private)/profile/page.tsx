@@ -3,7 +3,7 @@ import { createMetadata } from "@/lib/metadata";
 import { profileParamsSchema } from "@/lib/zodSchema";
 import { redirect } from "next/navigation";
 import type { Route } from "next";
-import ProfileIdentity from "./_components/profile-identity";
+import ProfileIdentity from "@/components/Profile/ProfileIdentity";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,9 @@ const ProfilePage = async ({ searchParams }: ProfilePageProps) => {
 
   // Legacy tab=security bookmarks / links redirect to the dedicated route.
   if (tab === "security") {
-    redirect(("/profile/security" + (forceReset ? "?forceReset=1" : "")) as Route);
+    redirect(
+      ("/profile/security" + (forceReset ? "?forceReset=1" : "")) as Route,
+    );
   }
 
   return <ProfileIdentity />;

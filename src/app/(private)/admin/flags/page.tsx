@@ -3,7 +3,7 @@ import { TableCardSkeleton } from "@/components/UI/Skeletons";
 import { createMetadata } from "@/lib/metadata";
 import { flagsSearchParamsSchema } from "@/lib/zodSchema";
 import { Suspense } from "react";
-import FlagsContent from "./_components/flags-content";
+import FlagsContent from "@/components/Admin/Sections/FlagsContent";
 
 export const dynamic = "force-dynamic";
 

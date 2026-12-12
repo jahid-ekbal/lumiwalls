@@ -1,16 +1,23 @@
 "use client";
 
-import StatusBadge, { deriveWallpaperStatus } from "@/components/UI/StatusBadge";
+import StatusBadge, {
+  deriveWallpaperStatus,
+} from "@/components/UI/StatusBadge";
 import { Button, buttonVariants } from "@/components/shadcnui/button";
 import { Card } from "@/components/shadcnui/card";
 import { formatDate } from "@/lib/format";
 import { toImagePath } from "@/lib/imageUrl";
-import { AlertCircleIcon, ImagesIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import {
+  AlertCircleIcon,
+  ImagesIcon,
+  PencilIcon,
+  Trash2Icon,
+} from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import DeleteUploadDialog from "./delete-upload-dialog";
+import DeleteUploadDialog from "@/components/Upload/DeleteUploadDialog";
 
 type UploadCardWallpaper = {
   id: string;
@@ -65,14 +72,14 @@ const UploadCard = ({ wallpaper }: UploadCardProps) => {
           sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
           placeholder={wallpaper.blurDataUrl ? "blur" : "empty"}
           blurDataURL={wallpaper.blurDataUrl ?? undefined}
-          className="object-cover transition-transform duration-base motion-safe:group-hover:scale-[1.03]"
+          className="duration-base object-cover transition-transform motion-safe:group-hover:scale-[1.03]"
         />
       : /* eslint-disable-next-line @next/next/no-img-element */
         <img
           src={src}
           alt={wallpaper.title}
           loading="lazy"
-          className="absolute inset-0 size-full object-cover transition-transform duration-base motion-safe:group-hover:scale-[1.03]"
+          className="duration-base absolute inset-0 size-full object-cover transition-transform motion-safe:group-hover:scale-[1.03]"
         />
     : <div className="text-muted-foreground flex size-full items-center justify-center">
         <ImagesIcon className="size-8" />
@@ -101,7 +108,7 @@ const UploadCard = ({ wallpaper }: UploadCardProps) => {
           </span>
         : null}
 
-        <div className="pointer-events-none absolute inset-0 z-30 flex items-end justify-end gap-2 bg-gradient-to-t from-black/75 via-black/20 to-transparent p-3 opacity-0 transition-opacity duration-fast group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
+        <div className="duration-fast pointer-events-none absolute inset-0 z-30 flex items-end justify-end gap-2 bg-gradient-to-t from-black/75 via-black/20 to-transparent p-3 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
           <Link
             href={`/upload/${wallpaper.id}/edit` as Route}
             className={buttonVariants({ variant: "secondary", size: "sm" })}>

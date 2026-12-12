@@ -3,7 +3,7 @@ import { AdminAnalyticsSkeleton } from "@/components/UI/Skeletons";
 import { createMetadata } from "@/lib/metadata";
 import { analyticsSearchParamsSchema } from "@/lib/zodSchema";
 import { Suspense } from "react";
-import AnalyticsContent from "./_components/analytics-content";
+import AnalyticsContent from "@/components/Admin/Sections/AnalyticsContent";
 
 export const dynamic = "force-dynamic";
 

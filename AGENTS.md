@@ -163,7 +163,7 @@ See existing examples under `src/components/Auth/`.
 
 - Next 16.2 error boundaries receive `unstable_retry` (re-fetches and re-renders) instead of only legacy `reset` (re-renders without refetch). Accept both props as optional in `error.tsx` so recovery works across versions.
 - Nested `not-found.tsx` files only handle `notFound()` calls inside their own segment. Unmatched URLs need a root `src/app/not-found.tsx`.
-- Colocated `_components` folders under a route segment are route-private and never become URLs. Use them for streamed async section components.
+- Keep `src/app/` strictly for Next.js App Router route files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`, `globals.css`); centralize all UI components and async route section components under `src/components/<Domain>/` in PascalCase, and share pure helpers under `src/lib/`.
 - Stored image URLs are absolute (`BETTER_AUTH_URL/api/images/...`). `next/image` rejects absolute same-origin URLs unless the host is in `images.remotePatterns`, so render via `toImagePath()` in `src/lib/imageUrl.ts` which strips to the relative `/api/images/...` path. Plain `img` tags do not need this.
 - Browse deep-linking: the `preview` query param value is the wallpaper slug and open state derives from it (`?preview=slug`). Keep this contract intact when touching browse or the lightbox.
 - Browse view tracking: `viewCount` increments via a sessionStorage-deduped client call (`trackWallpaperView` in `src/server/actions/browse.ts`) fired when the lightbox opens. Do not reintroduce always-increment-on-fetch logic.

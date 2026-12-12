@@ -10,8 +10,8 @@ import { ArrowLeftIcon, ShieldOffIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import FollowButton from "./_components/follow-button";
-import ShareProfileButton from "./_components/share-profile-button";
+import FollowButton from "@/components/Profile/FollowButton";
+import ShareProfileButton from "@/components/Profile/ShareProfileButton";
 
 export const dynamic = "force-dynamic";
 

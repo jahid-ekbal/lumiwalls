@@ -1,4 +1,4 @@
-import StatusBadge from "@/components/UI/StatusBadge";
+import StatusBadge, { type AppStatus } from "@/components/UI/StatusBadge";
 import {
   Card,
   CardContent,
@@ -12,7 +12,6 @@ import { formatDistanceToNow } from "date-fns";
 import { ShieldCheckIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import type { ModerationStatus } from "./dashboard-utils";
 
 const REASON_LABELS: Record<string, string> = {
   SPAM: "Spam",
@@ -22,7 +21,7 @@ const REASON_LABELS: Record<string, string> = {
   OTHER: "Other",
 };
 
-const REPORT_STATUS_MAP: Record<string, ModerationStatus> = {
+const REPORT_STATUS_MAP: Record<string, AppStatus> = {
   PENDING: "PENDING",
   RESOLVED: "RESOLVED",
   DISMISSED: "DISMISSED",

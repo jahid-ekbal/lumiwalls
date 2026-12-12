@@ -3,7 +3,7 @@ import { TableCardSkeleton } from "@/components/UI/Skeletons";
 import { createMetadata } from "@/lib/metadata";
 import { placementsSearchParamsSchema } from "@/lib/zodSchema";
 import { Suspense } from "react";
-import PlacementsContent from "./_components/placements-content";
+import PlacementsContent from "@/components/Admin/Sections/PlacementsContent";
 
 export const dynamic = "force-dynamic";
 

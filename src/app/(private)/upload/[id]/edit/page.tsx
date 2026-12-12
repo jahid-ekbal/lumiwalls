@@ -1,5 +1,7 @@
 import PageHeader from "@/components/UI/PageHeader";
-import StatusBadge, { deriveWallpaperStatus } from "@/components/UI/StatusBadge";
+import StatusBadge, {
+  deriveWallpaperStatus,
+} from "@/components/UI/StatusBadge";
 import {
   Alert,
   AlertDescription,
@@ -21,7 +23,7 @@ import { AlertCircleIcon, ImagesIcon } from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import EditWallpaperForm from "./_components/edit-wallpaper-form";
+import EditWallpaperForm from "@/components/Upload/EditWallpaperForm";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +123,7 @@ const EditWallpaperPage = async ({ params }: EditWallpaperPageProps) => {
                   alt={wallpaper.title}
                   className="absolute inset-0 size-full object-cover"
                 />
+
             : <div className="text-muted-foreground flex size-full items-center justify-center">
                 <ImagesIcon className="size-10" />
               </div>

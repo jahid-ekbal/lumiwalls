@@ -2,7 +2,7 @@ import PageHeader from "@/components/UI/PageHeader";
 import { TableCardSkeleton } from "@/components/UI/Skeletons";
 import { createMetadata } from "@/lib/metadata";
 import { Suspense } from "react";
-import CategoriesContent from "./_components/categories-content";
+import CategoriesContent from "@/components/Admin/Sections/CategoriesContent";
 
 export const metadata = createMetadata({
   title: "Categories",

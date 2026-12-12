@@ -3,7 +3,7 @@ import { TableCardSkeleton } from "@/components/UI/Skeletons";
 import { createMetadata } from "@/lib/metadata";
 import { moderationSearchParamsSchema } from "@/lib/zodSchema";
 import { Suspense } from "react";
-import ModerationContent from "./_components/moderation-content";
+import ModerationContent from "@/components/Admin/Sections/ModerationContent";
 
 export const dynamic = "force-dynamic";
 

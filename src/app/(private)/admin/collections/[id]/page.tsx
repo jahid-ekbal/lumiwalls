@@ -1,7 +1,7 @@
 import { AdminDetailSkeleton } from "@/components/UI/Skeletons";
 import { createMetadata } from "@/lib/metadata";
 import { Suspense } from "react";
-import CollectionDetailContent from "./_components/collection-detail-content";
+import CollectionDetailContent from "@/components/Admin/Sections/CollectionDetailContent";
 
 export const dynamic = "force-dynamic";
 

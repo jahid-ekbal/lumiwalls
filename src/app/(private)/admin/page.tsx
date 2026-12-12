@@ -6,19 +6,19 @@ import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import DashboardLinks from "./_components/dashboard-links";
-import DashboardModeration from "./_components/dashboard-moderation";
-import DashboardRecent from "./_components/dashboard-recent";
+import DashboardLinks from "@/components/Admin/Dashboard/AdminDashboardLinks";
+import DashboardModeration from "@/components/Admin/Dashboard/AdminDashboardModeration";
+import DashboardRecent from "@/components/Admin/Dashboard/AdminDashboardRecent";
 import {
   LinksSkeleton,
   MonitorsSkeleton,
   StatsSkeleton,
   TrendSkeleton,
   WatchlistSkeleton,
-} from "./_components/dashboard-skeletons";
-import DashboardStats from "./_components/dashboard-stats";
-import DashboardTrend from "./_components/dashboard-trend";
-import { TREND_DAYS } from "./_components/dashboard-utils";
+} from "@/components/Admin/Dashboard/AdminDashboardSkeletons";
+import DashboardStats from "@/components/Admin/Dashboard/AdminDashboardStats";
+import DashboardTrend from "@/components/Admin/Dashboard/AdminDashboardTrend";
+import { TREND_DAYS } from "@/lib/trends";
 
 export const dynamic = "force-dynamic";
 

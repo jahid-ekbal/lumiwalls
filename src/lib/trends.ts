@@ -1,13 +1,9 @@
 import type { EngagementPoint } from "@/components/Admin/AdminEngagementChart";
 import type { TrendPoint } from "@/components/Admin/AdminTrendChart";
-import {
-  formatDate as formatSharedDate,
-  formatUtcDayLabel,
-  initialsOf,
-} from "@/lib/format";
+import type { UploadTrendPoint } from "@/components/Dashboard/UserUploadsTrendChart";
+import { formatUtcDayLabel } from "@/lib/format";
 
 export const TREND_DAYS = 30;
-export const PREVIEW_TAKE = 5;
 
 export const toDayKey = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -105,7 +101,23 @@ export const buildEngagementTrend = (
   }));
 };
 
-export const formatDate = (date: Date) => formatSharedDate(date);
+export const buildUploadTrend = (
+  uploadDates: Date[],
+  now: Date,
+  days = TREND_DAYS,
+): UploadTrendPoint[] => {
+  const buckets = createUtcDayBuckets(now, days, () => ({ uploads: 0 }));
 
-export const initials = (name: string, email: string) =>
-  initialsOf(name, email);
+  for (const date of uploadDates) {
+    const bucket = buckets.get(toDayKey(date));
+    if (bucket) {
+      bucket.uploads += 1;
+    }
+  }
+
+  return [...buckets.entries()].map(([date, counts]) => ({
+    date,
+    label: formatUtcDayLabel(date),
+    ...counts,
+  }));
+};

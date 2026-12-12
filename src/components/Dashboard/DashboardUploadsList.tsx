@@ -1,4 +1,6 @@
-import StatusBadge from "@/components/UI/StatusBadge";
+import StatusBadge, {
+  deriveWallpaperStatus,
+} from "@/components/UI/StatusBadge";
 import { buttonVariants } from "@/components/shadcnui/button";
 import {
   Card,
@@ -16,7 +18,6 @@ import { ArrowRightIcon, ImageIcon } from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { resolveModerationStatus } from "./dashboard-utils";
 
 const DashboardUploadsList = async () => {
   const session = await getActiveSession();
@@ -77,7 +78,7 @@ const DashboardUploadsList = async () => {
           </div>
         : <ul className="grid gap-2">
             {recentUploads.map((row) => {
-              const status = resolveModerationStatus({
+              const status = deriveWallpaperStatus({
                 isApproved: row.isApproved,
                 moderationStatus: row.moderationQueue?.status,
               });

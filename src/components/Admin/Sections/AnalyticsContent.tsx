@@ -2,10 +2,7 @@ import AnalyticsClient from "@/components/Admin/AnalyticsClient";
 import { requireAdminUser } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import type { AnalyticsSearchParamsType } from "@/lib/zodSchema";
-import {
-  buildEngagementTrend,
-  type DailyCountRow,
-} from "../../_components/dashboard-utils";
+import { buildEngagementTrend, type DailyCountRow } from "@/lib/trends";
 
 type Props = {
   params: AnalyticsSearchParamsType;

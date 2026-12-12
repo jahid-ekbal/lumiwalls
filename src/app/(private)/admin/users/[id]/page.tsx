@@ -2,7 +2,7 @@ import { AdminDetailSkeleton } from "@/components/UI/Skeletons";
 import { requireAdminUser } from "@/lib/auth/session";
 import { createMetadata } from "@/lib/metadata";
 import { Suspense } from "react";
-import UserDetailContent from "./_components/user-detail-content";
+import UserDetailContent from "@/components/Admin/Sections/UserDetailContent";
 
 export const dynamic = "force-dynamic";
 

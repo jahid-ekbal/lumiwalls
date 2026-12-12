@@ -1,7 +1,7 @@
 import UserUploadsTrendChart from "@/components/Dashboard/UserUploadsTrendChart";
 import { getActiveSession } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
-import { buildUploadTrend, TREND_DAYS } from "./dashboard-utils";
+import { buildUploadTrend, TREND_DAYS } from "@/lib/trends";
 
 const DashboardUploadsTrend = async () => {
   const session = await getActiveSession();

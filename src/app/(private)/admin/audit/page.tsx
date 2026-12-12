@@ -3,7 +3,7 @@ import { TableCardSkeleton } from "@/components/UI/Skeletons";
 import { createMetadata } from "@/lib/metadata";
 import { auditLogSearchParamsSchema } from "@/lib/zodSchema";
 import { Suspense } from "react";
-import AuditContent from "./_components/audit-content";
+import AuditContent from "@/components/Admin/Sections/AuditContent";
 
 export const dynamic = "force-dynamic";
 

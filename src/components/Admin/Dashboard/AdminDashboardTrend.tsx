@@ -1,6 +1,6 @@
 import AdminTrendChart from "@/components/Admin/AdminTrendChart";
 import prisma from "@/lib/database/dbClient";
-import { buildTrend, TREND_DAYS } from "./dashboard-utils";
+import { buildTrend, TREND_DAYS } from "@/lib/trends";
 
 const DashboardTrend = async () => {
   const now = new Date();

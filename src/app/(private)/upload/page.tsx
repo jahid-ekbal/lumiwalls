@@ -5,10 +5,10 @@ import prisma from "@/lib/database/dbClient";
 import { createMetadata } from "@/lib/metadata";
 import { uploadSearchParamsSchema } from "@/lib/zodSchema";
 import { Prisma } from "@generated/prisma/client";
-import UploadCard from "./_components/upload-card";
-import UploadEmpty from "./_components/upload-empty";
-import UploadPagination from "./_components/upload-pagination";
-import UploadStatusTabs from "./_components/upload-status-tabs";
+import UploadCard from "@/components/Upload/UploadCard";
+import UploadEmpty from "@/components/Upload/UploadEmpty";
+import UploadPagination from "@/components/Upload/UploadPagination";
+import UploadStatusTabs from "@/components/Upload/UploadStatusTabs";
 
 export const dynamic = "force-dynamic";
 

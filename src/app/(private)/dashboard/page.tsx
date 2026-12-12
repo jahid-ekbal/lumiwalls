@@ -1,8 +1,8 @@
 import PageHeader from "@/components/UI/PageHeader";
 import { createMetadata } from "@/lib/metadata";
 import { Suspense } from "react";
-import DashboardActivityFeed from "./_components/dashboard-activity-feed";
-import DashboardFavorites from "./_components/dashboard-favorites";
+import DashboardActivityFeed from "@/components/Dashboard/DashboardActivityFeed";
+import DashboardFavorites from "@/components/Dashboard/DashboardFavorites";
 import {
   ActivitySkeleton,
   FavoritesSkeleton,
@@ -11,13 +11,13 @@ import {
   StorageSkeleton,
   TrendSkeleton,
   UploadsSkeleton,
-} from "./_components/dashboard-skeletons";
-import DashboardReports from "./_components/dashboard-reports";
-import DashboardStats from "./_components/dashboard-stats";
-import DashboardStorage from "./_components/dashboard-storage";
-import DashboardUploadsList from "./_components/dashboard-uploads-list";
-import DashboardUploadsTrend from "./_components/dashboard-uploads-trend";
-import { TREND_DAYS } from "./_components/dashboard-utils";
+} from "@/components/Dashboard/DashboardSkeletons";
+import DashboardReports from "@/components/Dashboard/DashboardReports";
+import DashboardStats from "@/components/Dashboard/DashboardStats";
+import DashboardStorage from "@/components/Dashboard/DashboardStorage";
+import DashboardUploadsList from "@/components/Dashboard/DashboardUploadsList";
+import DashboardUploadsTrend from "@/components/Dashboard/DashboardUploadsTrend";
+import { TREND_DAYS } from "@/lib/trends";
 
 export const dynamic = "force-dynamic";
 
