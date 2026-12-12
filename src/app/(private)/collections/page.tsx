@@ -3,6 +3,7 @@ import PageHeader from "@/components/UI/PageHeader";
 import { buttonVariants } from "@/components/shadcnui/button";
 import { requireActiveUser } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { createMetadata } from "@/lib/metadata";
 import { collectionsDirectoryParamsSchema } from "@/lib/zodSchema";
 import type { Prisma } from "@generated/prisma/client";
@@ -82,7 +83,16 @@ const CollectionsPage = async ({
     include: {
       curator: { select: { name: true, handle: true } },
       owner: { select: { name: true, handle: true } },
-      _count: { select: { items: true } },
+      _count: {
+        select: {
+          items: {
+            where:
+              params.tab === "mine" ?
+                { wallpaper: { isApproved: true } }
+              : { wallpaper: publicWallpaperWhere() },
+          },
+        },
+      },
     },
   });
 

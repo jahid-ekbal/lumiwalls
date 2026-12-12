@@ -136,6 +136,7 @@ const ProfileStudio = ({
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [failedBannerUrl, setFailedBannerUrl] = useState<string | null>(null);
   const beforeEditRef = useRef<string>("");
 
   const isDirty = useMemo(
@@ -144,6 +145,7 @@ const ProfileStudio = ({
   );
 
   const bannerSrc = toImagePath(user.bannerUrl);
+  const hasWorkingBanner = Boolean(bannerSrc) && failedBannerUrl !== bannerSrc;
   const avatarSrc = toImagePath(user.image);
   const cardTheme = CARD_THEME_META[draft.decorations.cardTheme];
   const avatarFrame = AVATAR_FRAME_META[draft.decorations.avatarFrame];
@@ -280,13 +282,14 @@ const ProfileStudio = ({
             hasImage={Boolean(bannerSrc)}
             isOwner={isOwner}>
             <div className="relative size-full">
-              {bannerSrc ?
+              {hasWorkingBanner && bannerSrc ?
                 <Image
                   src={bannerSrc}
                   alt="Profile banner"
                   fill={true}
                   priority={true}
                   sizes="100vw"
+                  onError={() => setFailedBannerUrl(bannerSrc)}
                   className="object-cover"
                 />
               : <div
@@ -331,9 +334,9 @@ const ProfileStudio = ({
 
             <div className="flex flex-wrap items-center gap-2">
               {actionsSlot}
-              {routeMode === "profile" && draft.handle ?
+              {routeMode === "profile" && saved.handle ?
                 <Link
-                  href={`/u/${draft.handle}` as Route}
+                  href={`/u/${saved.handle}` as Route}
                   className={buttonVariants({
                     variant: "outline",
                     size: "sm",

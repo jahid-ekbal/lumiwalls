@@ -1,7 +1,7 @@
 # Render Blueprint for lumiwalls.
 # Auto deploys latest build on every push to main.
 # Connect once via Dashboard: New > Blueprint > select repo > Apply.
-# Then every push to main triggers: install, generate, migrate, build, start.
+# Fill all sync: false env vars upfront (required at build time).
 
 services:
   - type: web
@@ -11,7 +11,7 @@ services:
     region: oregon
     branch: main
     repo: https://github.com/jahid-ekbal/lumiwalls
-    buildCommand: bun install --frozen-lockfile && bunx prisma generate && bunx prisma migrate deploy && bun run build
+    buildCommand: bun install --frozen-lockfile && bunx prisma migrate deploy && bun run build
     # Free tier has no preDeployCommand support, so migrate deploy runs in buildCommand above.
     # PORT is provided by Render. Next respects --port $PORT.
     startCommand: bun run start -- --port $PORT
@@ -21,26 +21,29 @@ services:
       - key: NODE_VERSION
         value: 24.21.0
       - key: BUN_VERSION
-        value: 1.4.2
+        value: 1.4.5
       - key: CHECKPOINT_DISABLE
         value: 1
       - key: BETTER_AUTH_TELEMETRY
         value: 0
-      # Secrets below are sync false. Fill once in Render Dashboard.
+      # Render sets True-Client-IP at the edge; read it exclusively to prevent header spoofing.
+      - key: TRUSTED_PROXY_HEADER
+        value: true-client-ip
+      # Secrets below are sync: false. Fill them in the Render Blueprint/Dashboard before building.
       # DATABASE_URL must be Neon pooled connection (hostname contains -pooler).
       - key: DATABASE_URL
         sync: false
-      # DIRECT_URL must be Neon direct connection for Prisma CLI.
+      # DIRECT_URL must be Neon direct connection for Prisma CLI migrations.
       - key: DIRECT_URL
         sync: false
       - key: BETTER_AUTH_SECRET
         sync: false
-      # Set to https://lumiwalls.onrender.com after first deploy, then redeploy once.
+      # Required at build time. Set to your Render URL (e.g. https://lumiwalls.onrender.com).
       - key: BETTER_AUTH_URL
         sync: false
       - key: BETTER_AUTH_ALLOWED_ORIGINS
         sync: false
-      # Primary admin email, required at build time. Set to the seeded admin.
+      # Primary admin email, required at build time. Must match the seeded admin.
       - key: SEED_ADMIN_EMAIL
         sync: false
       - key: S3_ENDPOINT

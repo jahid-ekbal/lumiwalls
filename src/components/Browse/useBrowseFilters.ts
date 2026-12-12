@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryState } from "nuqs";
+import { useQueryState, useQueryStates } from "nuqs";
 import {
   browseFeaturedValues,
   browseFeedValues,
@@ -9,6 +9,7 @@ import {
 } from "./browse-search-params";
 
 export function useBrowseFilterParams() {
+  const [, setQueryStates] = useQueryStates(browseParsers);
   const [query, setQuery] = useQueryState("q", browseParsers.q);
   const [category, setCategory] = useQueryState(
     "category",
@@ -50,15 +51,25 @@ export function useBrowseFilterParams() {
     void setPage(1);
   };
 
+  const resetAllPill = () => {
+    void setQueryStates({
+      feed: "all",
+      category: "all",
+      page: 1,
+    });
+  };
+
   const clearAll = () => {
-    void setQuery("");
-    void setCategory("all");
-    void setSelectedTags(null);
-    void setOrientation("any");
-    void setFeatured("any");
-    void setFeed("all");
-    void setSelectedColors(null);
-    void setPage(1);
+    void setQueryStates({
+      q: "",
+      category: "all",
+      tags: null,
+      orientation: "any",
+      featured: "any",
+      feed: "all",
+      colors: null,
+      page: 1,
+    });
   };
 
   return {
@@ -80,6 +91,7 @@ export function useBrowseFilterParams() {
     setSort,
     setPage,
     change,
+    resetAllPill,
     clearAll,
     activeCount,
     hasFilters,

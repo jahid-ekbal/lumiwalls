@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, buttonVariants } from "@/components/shadcnui/button";
+import { toImagePath } from "@/lib/imageUrl";
 import { cn } from "@/lib/utils";
 import { DownloadIcon } from "lucide-react";
 import { useDownloadWallpaper } from "./useDownloadWallpaper";
@@ -33,7 +34,9 @@ const DownloadWallpaperButton = ({
     onUpdated,
   });
 
-  if (!downloadUrl) {
+  const downloadHref = downloadUrl ? (toImagePath(downloadUrl) ?? downloadUrl) : null;
+
+  if (!downloadHref) {
     if (variant === "ghost") {
       return null;
     }
@@ -50,13 +53,13 @@ const DownloadWallpaperButton = ({
 
   return (
     <a
-      href={downloadUrl}
+      href={downloadHref}
       download={true}
-      rel="noreferrer"
+      rel="noopener noreferrer"
       onClick={(event) => {
         event.stopPropagation();
         event.preventDefault();
-        void trigger(downloadUrl, "original");
+        void trigger(downloadHref, "original");
       }}
       aria-disabled={busy}
       className={cn(

@@ -94,6 +94,7 @@ export const linkItemSchema = z.object({
     .max(32, { error: "Link label must not exceed 32 characters" }),
   url: z
     .url({ error: "Enter a valid http or https URL" })
+    .max(2048, { error: "Link URL must not exceed 2048 characters" })
     .refine((val) => /^https?:\/\//i.test(val), {
       error: "Links must start with http:// or https://",
     }),

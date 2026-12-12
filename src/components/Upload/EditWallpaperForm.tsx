@@ -4,6 +4,7 @@ import TagSelector from "@/components/Upload/TagSelector";
 import { Button } from "@/components/shadcnui/button";
 import { Field, FieldError, FieldLabel } from "@/components/shadcnui/field";
 import { Input } from "@/components/shadcnui/input";
+import { Label } from "@/components/shadcnui/label";
 import {
   Select,
   SelectContent,
@@ -11,8 +12,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shadcnui/select";
+import { Switch } from "@/components/shadcnui/switch";
 import { Textarea } from "@/components/shadcnui/textarea";
-import { updateWallpaperMetadata } from "@/server/actions/upload";
+import {
+  setOwnWallpaperVisibility,
+  updateWallpaperMetadata,
+} from "@/server/actions/upload";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2Icon, SaveIcon } from "lucide-react";
 import type { Route } from "next";
@@ -45,6 +50,9 @@ type EditWallpaperFormProps = {
   initialDescription: string;
   initialCategoryId: string;
   initialTagIds: string[];
+  isApproved: boolean;
+  initialIsPublic: boolean;
+  hiddenByAdmin: boolean;
   categories: Array<{
     id: string;
     name: string;
@@ -63,11 +71,16 @@ const EditWallpaperForm = ({
   initialDescription,
   initialCategoryId,
   initialTagIds,
+  isApproved,
+  initialIsPublic,
+  hiddenByAdmin,
   categories,
   tags,
 }: EditWallpaperFormProps) => {
   const router = useRouter();
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(initialTagIds);
+  const [isPublic, setIsPublic] = useState<boolean>(initialIsPublic);
+  const [visibilityBusy, setVisibilityBusy] = useState(false);
 
   const {
     control,
@@ -212,6 +225,56 @@ const EditWallpaperForm = ({
         selectedTagIds={selectedTagIds}
         onSelectedChange={setSelectedTagIds}
       />
+
+      <div className="border-border/70 bg-muted/25 flex items-center justify-between gap-4 rounded-control border p-3.5">
+        <div className="grid gap-0.5">
+          <Label
+            htmlFor="edit-wallpaper-visibility"
+            className="text-sm font-medium">
+            Visible in Browse gallery
+          </Label>
+          <p className="text-caption text-muted-foreground">
+            {hiddenByAdmin ?
+              "Hidden by a moderator. Contact support before re-listing."
+            : !isApproved ?
+              "Gallery visibility controls unlock after moderation approval."
+            : isPublic ?
+              "Approved members can discover and save this wallpaper in Browse."
+            : "Hidden from Browse and collections while keeping your upload intact."
+            }
+          </p>
+        </div>
+        <Switch
+          id="edit-wallpaper-visibility"
+          checked={isPublic}
+          disabled={!isApproved || hiddenByAdmin || visibilityBusy}
+          onCheckedChange={async (checked) => {
+            setVisibilityBusy(true);
+            const result = await setOwnWallpaperVisibility({
+              wallpaperId,
+              isPublic: checked,
+            });
+            setVisibilityBusy(false);
+            if (!result.success) {
+              toast.error(
+                result.error === "MODERATED_HIDDEN" ?
+                  "This wallpaper was hidden by a moderator"
+                : result.error === "NOT_APPROVED" ?
+                  "Available after moderation approval"
+                : "Could not update visibility",
+              );
+              return;
+            }
+            setIsPublic(checked);
+            toast.success(
+              checked ?
+                "Wallpaper is now visible in Browse"
+              : "Wallpaper hidden from Browse",
+            );
+            router.refresh();
+          }}
+        />
+      </div>
 
       <Button
         type="submit"

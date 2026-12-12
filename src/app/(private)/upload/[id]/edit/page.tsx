@@ -53,6 +53,7 @@ const EditWallpaperPage = async ({ params }: EditWallpaperPageProps) => {
         createdAt: true,
         isApproved: true,
         isPublic: true,
+        hiddenByAdmin: true,
         thumb400Url: true,
         thumb800Url: true,
         originalUrl: true,
@@ -160,6 +161,9 @@ const EditWallpaperPage = async ({ params }: EditWallpaperPageProps) => {
               initialDescription={wallpaper.description ?? ""}
               initialCategoryId={wallpaper.categoryId ?? ""}
               initialTagIds={wallpaper.tags.map((tag) => tag.tagId)}
+              isApproved={wallpaper.isApproved}
+              initialIsPublic={wallpaper.isPublic}
+              hiddenByAdmin={wallpaper.hiddenByAdmin}
               categories={categories}
               tags={tags}
             />

@@ -1,6 +1,7 @@
 "use client";
 
 import PasswordInput from "@/components/Auth/PasswordInput";
+import { ProfileNav } from "@/components/Profile/ProfileNav";
 import {
   Alert,
   AlertDescription,
@@ -33,7 +34,6 @@ import {
 } from "@/components/shadcnui/field";
 import { authClient, signOutCurrentDevice } from "@/lib/auth-client";
 import { profilePasswordSchema } from "@/lib/zodSchema";
-import { completePasswordRotation } from "@/server/actions/profile";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
 import {
@@ -286,11 +286,12 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
       toast.error(mapAuthError(error.message));
       return;
     }
-    await completePasswordRotation();
+    await authClient.getSession({ query: { disableCookieCache: true } });
     toast.success("Password updated and other sessions signed out");
     reset();
     if (forceReset) {
       router.replace("/browse");
+      router.refresh();
     } else {
       router.refresh();
     }
@@ -340,8 +341,9 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
     } else {
       toast.success("Signed out of that session");
       setSelectedTokens((prev) => {
-        prev.delete(session.token);
-        return prev;
+        const next = new Set(prev);
+        next.delete(session.token);
+        return next;
       });
       await loadSessions();
       router.refresh();
@@ -438,6 +440,9 @@ const ProfileSecurity = ({ forceReset = false }: ProfileSecurityProps) => {
 
   return (
     <div className="grid gap-6">
+      {!forceReset ?
+        <ProfileNav activeTab="security" />
+      : null}
       {forceReset ? (
         <Alert variant="destructive">
           <ShieldAlertIcon aria-hidden="true" />

@@ -1,4 +1,5 @@
 import PageHeader from "@/components/UI/PageHeader";
+import { requireActiveUser } from "@/lib/auth/session";
 import { createMetadata } from "@/lib/metadata";
 import { Suspense } from "react";
 import DashboardActivityFeed from "@/components/Dashboard/DashboardActivityFeed";
@@ -26,7 +27,9 @@ export const metadata = createMetadata({
   description: "Your personal dashboard overview on Lumiwalls",
 });
 
-const DashboardPage = () => {
+const DashboardPage = async () => {
+  await requireActiveUser();
+
   return (
     <div className="grid gap-6">
       <PageHeader

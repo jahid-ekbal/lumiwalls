@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/shadcnui/table";
 import { formatDate } from "@/lib/format";
+import { toImagePath } from "@/lib/imageUrl";
 import {
   createPlacement,
   deletePlacement,
@@ -176,6 +177,7 @@ const PlacementsClient = ({ count, totalPages, placements }: Props) => {
   };
 
   const submitPlacement = async () => {
+    setBusyId("form");
     const payload = {
       wallpaperId: wallpaperId.trim(),
       placement: placementValue as "HERO" | "TRENDING" | "SEASONAL",
@@ -188,6 +190,7 @@ const PlacementsClient = ({ count, totalPages, placements }: Props) => {
       editing ?
         await updatePlacement({ ...payload, id: editing.id })
       : await createPlacement(payload);
+    setBusyId(null);
     if (!result.success) {
       toast.error(
         result.error === "INVALID_RANGE" ? "End must be after start"
@@ -338,7 +341,10 @@ const PlacementsClient = ({ count, totalPages, placements }: Props) => {
                           {item.wallpaper.thumb400Url ?
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={item.wallpaper.thumb400Url}
+                              src={
+                                toImagePath(item.wallpaper.thumb400Url) ??
+                                item.wallpaper.thumb400Url
+                              }
                               alt={item.wallpaper.title}
                               className="rounded-inset size-10 shrink-0 object-cover"
                               loading="lazy"
@@ -499,7 +505,9 @@ const PlacementsClient = ({ count, totalPages, placements }: Props) => {
                 />
               </Field>
             </div>
-            <Button onClick={() => void submitPlacement()}>
+            <Button
+              disabled={busyId !== null}
+              onClick={() => void submitPlacement()}>
               {editing ? "Save placement" : "Create placement"}
             </Button>
           </div>
@@ -521,6 +529,7 @@ const PlacementsClient = ({ count, totalPages, placements }: Props) => {
           </DialogHeader>
           <Button
             variant="destructive"
+            disabled={busyId !== null}
             onClick={() => void submitDelete()}>
             Delete placement
           </Button>

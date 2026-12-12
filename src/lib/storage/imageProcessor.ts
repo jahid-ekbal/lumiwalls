@@ -1,16 +1,34 @@
 import sharp from "sharp";
 
 import { deleteManyFromS3, uploadWebpToS3 } from "../fileStorage";
-import { detectImageFormat } from "./fileValidation";
+import {
+  type AllowedRasterFormat,
+  detectImageFormat,
+} from "./fileValidation";
 
-export const MAX_IMAGE_INPUT_PIXELS = 100_000_000;
+export type SharpMetadata = Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
 
-export const SAFE_SHARP_OPTIONS: sharp.SharpOptions = {
+export const MAX_IMAGE_INPUT_PIXELS = 50_000_000;
+
+export const SAFE_SHARP_OPTIONS = {
   limitInputPixels: MAX_IMAGE_INPUT_PIXELS,
   animated: false,
   pages: 1,
   failOn: "error",
-};
+} satisfies NonNullable<Parameters<typeof sharp>[1]>;
+
+export function isMatchingRasterMetadata(
+  detected: AllowedRasterFormat | null,
+  metadata: SharpMetadata,
+): boolean {
+  if (!detected || !metadata.format) {
+    return false;
+  }
+  if (detected === "avif") {
+    return metadata.format === "heif" && metadata.compression === "av1";
+  }
+  return metadata.format === detected;
+}
 
 export type ProcessedImage = {
   metadata: {
@@ -157,16 +175,19 @@ async function computeDifferenceHash(buffer: Buffer): Promise<string> {
 
 function assertValidRasterBuffer(
   buffer: Buffer,
-  metadata: sharp.Metadata,
-): { width: number; height: number; format: string } {
+  metadata: SharpMetadata,
+): { width: number; height: number; format: AllowedRasterFormat } {
   const detected = detectImageFormat(buffer);
-  const format = metadata.format ?? "unknown";
-  if (!detected || detected !== format) {
+  if (!detected || !isMatchingRasterMetadata(detected, metadata)) {
     throw new Error("UNSUPPORTED_OR_CORRUPT_IMAGE_FORMAT");
   }
 
-  const width = metadata.width ?? 0;
-  const height = metadata.height ?? 0;
+  const rawWidth = metadata.width ?? 0;
+  const rawHeight = metadata.height ?? 0;
+  const swapped =
+    typeof metadata.orientation === "number" && metadata.orientation >= 5;
+  const width = swapped ? rawHeight : rawWidth;
+  const height = swapped ? rawWidth : rawHeight;
   if (width < 1 || height < 1) {
     throw new Error("INVALID_IMAGE_DIMENSIONS");
   }
@@ -174,46 +195,7 @@ function assertValidRasterBuffer(
     throw new Error("IMAGE_EXCEEDS_PIXEL_LIMIT");
   }
 
-  return { width, height, format };
-}
-
-export async function processImage(buffer: Buffer): Promise<ProcessedImage>;
-export async function processImage(file: File): Promise<ProcessedImage>;
-export async function processImage(
-  input: Buffer | File,
-): Promise<ProcessedImage> {
-  const buffer =
-    Buffer.isBuffer(input) ? input : (
-      Buffer.from(await (input as File).arrayBuffer())
-    );
-
-  const sharpMetadata = await sharp(buffer, SAFE_SHARP_OPTIONS)
-    .rotate()
-    .metadata();
-  const { width, height, format } = assertValidRasterBuffer(
-    buffer,
-    sharpMetadata,
-  );
-  const fileSize = buffer.byteLength;
-
-  const blurBuffer = await sharp(buffer, SAFE_SHARP_OPTIONS)
-    .rotate()
-    .resize(10, undefined, { fit: "inside" })
-    .jpeg({ quality: 30 })
-    .toBuffer();
-
-  const blurDataUrl = `data:image/jpeg;base64,${blurBuffer.toString("base64")}`;
-  const aspectRatio = calculateAspectRatio(width, height);
-  const dominantColors = await extractDominantColors(buffer);
-  const pHash = await computeDifferenceHash(buffer);
-
-  return {
-    metadata: { width, height, format, fileSize },
-    blurDataUrl,
-    aspectRatio,
-    dominantColors,
-    pHash,
-  };
+  return { width, height, format: detected };
 }
 
 export type ThumbnailResult = {
@@ -230,9 +212,7 @@ export type ThumbnailResult = {
 export const generateThumbnails = async (
   buffer: Buffer,
 ): Promise<ThumbnailResult> => {
-  const sharpMetadata = await sharp(buffer, SAFE_SHARP_OPTIONS)
-    .rotate()
-    .metadata();
+  const sharpMetadata = await sharp(buffer, SAFE_SHARP_OPTIONS).metadata();
   const { width, height, format } = assertValidRasterBuffer(
     buffer,
     sharpMetadata,
@@ -241,33 +221,31 @@ export const generateThumbnails = async (
   const metadata = { width, height, format, fileSize };
   const aspectRatio = calculateAspectRatio(width, height);
 
-  // Decode sequentially so constrained memory instances never peak at 4x libvips buffers.
-  const blurBuffer = await sharp(buffer, SAFE_SHARP_OPTIONS)
+  // Decode the full-resolution source once into a capped 1920px normalized WebP,
+  // then derive smaller thumbnails, blur placeholder, colors, and dHash from it.
+  const thumb1920 = await sharp(buffer, SAFE_SHARP_OPTIONS)
     .rotate()
+    .resize({ width: 1920, withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
+
+  const blurBuffer = await sharp(thumb1920, SAFE_SHARP_OPTIONS)
     .resize(10, undefined, { fit: "inside" })
     .jpeg({ quality: 30 })
     .toBuffer();
   const blurDataUrl = `data:image/jpeg;base64,${blurBuffer.toString("base64")}`;
 
-  const dominantColors = await extractDominantColors(buffer);
-  const pHash = await computeDifferenceHash(buffer);
+  const dominantColors = await extractDominantColors(thumb1920);
+  const pHash = await computeDifferenceHash(thumb1920);
 
-  const thumb400 = await sharp(buffer, SAFE_SHARP_OPTIONS)
-    .rotate()
-    .resize({ width: 400, withoutEnlargement: true })
-    .webp({ quality: 80 })
-    .toBuffer();
-
-  const thumb800 = await sharp(buffer, SAFE_SHARP_OPTIONS)
-    .rotate()
+  const thumb800 = await sharp(thumb1920, SAFE_SHARP_OPTIONS)
     .resize({ width: 800, withoutEnlargement: true })
     .webp({ quality: 80 })
     .toBuffer();
 
-  const thumb1920 = await sharp(buffer, SAFE_SHARP_OPTIONS)
-    .rotate()
-    .resize({ width: 1920, withoutEnlargement: true })
-    .webp({ quality: 82 })
+  const thumb400 = await sharp(thumb800, SAFE_SHARP_OPTIONS)
+    .resize({ width: 400, withoutEnlargement: true })
+    .webp({ quality: 80 })
     .toBuffer();
 
   return {

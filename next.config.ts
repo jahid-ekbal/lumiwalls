@@ -9,9 +9,11 @@ try {
   s3Origin = "";
 }
 
+const isDev = process.env.NODE_ENV === "development";
+
 const cspDirectives = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -44,6 +46,17 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactCompiler: true,
   typedRoutes: true,
+  images: {
+    // Images are served through authenticated /api/images/[...key] from
+    // pre-sized Sharp WebP variants, so bypass server-side /_next/image fetches
+    // that omit browser session cookies.
+    unoptimized: true,
+  },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "52mb",
+    },
+  },
   async redirects() {
     return [
       {

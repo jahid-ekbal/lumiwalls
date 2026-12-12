@@ -3,7 +3,7 @@
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { Prisma } from "@generated/prisma/client";
 import { revalidatePath } from "next/cache";
-import { getActiveSession } from "@/lib/auth/session";
+import { requireUnlockedAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import { serverEnv } from "@/lib/env/serverEnv";
 import {
@@ -14,7 +14,11 @@ import {
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { slugify } from "@/lib/slugify";
 import { s3Client } from "@/lib/storage/b2Client";
-import { formatForMimeType } from "@/lib/storage/fileValidation";
+import {
+  detectImageFormat,
+  formatForKeyExtension,
+  formatForMimeType,
+} from "@/lib/storage/fileValidation";
 import { generateThumbsAndUpload } from "@/lib/storage/imageProcessor";
 import {
   DHASH_DUPLICATE_THRESHOLD,
@@ -69,16 +73,16 @@ const cleanupStaleUploads = async (userId: string): Promise<void> => {
   const oneHourAgo = getOneHourAgo();
   const stale = await prisma.wallpaper.findMany({
     where: {
-      uploaderId: userId,
       createdAt: { lt: oneHourAgo },
       thumb400Url: null,
-      moderationQueue: { status: "PENDING" },
+      OR: [{ uploaderId: userId }, { moderationQueue: { status: "PENDING" } }],
     },
     select: { id: true, originalUrl: true },
     take: 25,
   });
   for (const row of stale) {
-    const keys = row.originalUrl ? [row.originalUrl] : [];
+    const extracted = extractS3Key(row.originalUrl);
+    const keys = extracted ? [extracted] : [];
     await deleteWallpaperOrphan(row.id, keys);
   }
 };
@@ -89,13 +93,11 @@ const buildWallpaperSlug = (title: string): string => {
 };
 
 export async function initiateUpload(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
-  if (session.user.mustChangePassword) {
-    return { success: false as const, error: "PASSWORD_CHANGE_REQUIRED" };
-  }
+  const { session } = authCheck;
 
   const parsed = initiateUploadSchema.safeParse(input);
   if (!parsed.success) {
@@ -174,31 +176,54 @@ export async function initiateUpload(input: unknown) {
 
   const keys = buildKeyForFormat(session.user.id, format);
 
+  const quotaLimitCheck = await consumeRateLimit({
+    key: `upload-hourly:${session.user.id}`,
+    limit: 5,
+    windowMs: 60 * 60 * 1000,
+  });
+  if (!quotaLimitCheck.allowed) {
+    return { success: false as const, error: "RATE_LIMITED" };
+  }
+
   let wallpaper: { id: string; slug: string };
   try {
     let slug = buildWallpaperSlug(title);
     let attempts = 0;
     for (;;) {
       try {
-        const created = await prisma.wallpaper.create({
-          data: {
-            title,
-            slug,
-            description: description ?? null,
-            originalUrl: keys.original,
-            categoryId,
-            uploaderId: session.user.id,
-            isPublic: true,
-            isApproved: false,
-            tags: {
-              create: tagIds.map((tagId) => ({ tagId })),
+        const created = await prisma.$transaction(async (tx) => {
+          const currentUnfinalized = await tx.wallpaper.count({
+            where: {
+              uploaderId: session.user.id,
+              thumb400Url: null,
             },
-            moderationQueue: {
-              create: { status: "PENDING" },
+          });
+          if (currentUnfinalized >= 5) {
+            return null;
+          }
+          return tx.wallpaper.create({
+            data: {
+              title,
+              slug,
+              description: description ?? null,
+              originalUrl: keys.original,
+              categoryId,
+              uploaderId: session.user.id,
+              isPublic: true,
+              isApproved: false,
+              tags: {
+                create: tagIds.map((tagId) => ({ tagId })),
+              },
+              moderationQueue: {
+                create: { status: "PENDING" },
+              },
             },
-          },
-          select: { id: true, slug: true },
+            select: { id: true, slug: true },
+          });
         });
+        if (!created) {
+          return { success: false as const, error: "RATE_LIMITED" };
+        }
         wallpaper = created;
         break;
       } catch (error) {
@@ -241,9 +266,19 @@ export async function initiateUpload(input: unknown) {
 }
 
 export async function finalizeUpload(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
+  }
+  const { session } = authCheck;
+
+  const rateCheck = await consumeRateLimit({
+    key: `finalize-upload:${session.user.id}`,
+    limit: 24,
+    windowMs: 60 * 60 * 1000,
+  });
+  if (!rateCheck.allowed) {
+    return { success: false as const, error: "RATE_LIMITED" };
   }
 
   const parsed = finalizeUploadSchema.safeParse(input);
@@ -256,6 +291,10 @@ export async function finalizeUpload(input: unknown) {
   }
 
   const { wallpaperId, key } = parsed.data;
+  const expectedFormat = formatForKeyExtension(key);
+  if (!expectedFormat) {
+    return { success: false as const, error: "KEY_MISMATCH" };
+  }
 
   const wallpaper = await prisma.wallpaper.findUnique({
     where: { id: wallpaperId },
@@ -291,6 +330,53 @@ export async function finalizeUpload(input: unknown) {
 
   if (wallpaper.originalUrl !== key) {
     return { success: false as const, error: "KEY_MISMATCH" };
+  }
+
+  const now = new Date();
+  const staleClaimCutoff = new Date(now.getTime() - 5 * 60 * 1000);
+  const claimed = await prisma.wallpaper.updateMany({
+    where: {
+      id: wallpaperId,
+      uploaderId: session.user.id,
+      originalUrl: key,
+      thumb400Url: null,
+      OR: [
+        { processingStartedAt: null },
+        { processingStartedAt: { lt: staleClaimCutoff } },
+      ],
+    },
+    data: { processingStartedAt: now },
+  });
+
+  if (claimed.count === 0) {
+    const current = await prisma.wallpaper.findUnique({
+      where: { id: wallpaperId },
+      select: {
+        id: true,
+        slug: true,
+        originalUrl: true,
+        thumb400Url: true,
+        thumb800Url: true,
+        thumb1920Url: true,
+      },
+    });
+    if (
+      current?.originalUrl === expectedOriginalUrl &&
+      current.thumb400Url !== null
+    ) {
+      return {
+        success: true as const,
+        data: {
+          wallpaperId: current.id,
+          slug: current.slug,
+          originalUrl: current.originalUrl,
+          thumb400Url: current.thumb400Url,
+          thumb800Url: current.thumb800Url,
+          thumb1920Url: current.thumb1920Url,
+        },
+      };
+    }
+    return { success: false as const, error: "UPLOAD_IN_PROGRESS" };
   }
 
   try {
@@ -334,6 +420,12 @@ export async function finalizeUpload(input: unknown) {
   ) {
     await deleteWallpaperOrphan(wallpaperId, [key]);
     return { success: false as const, error: "FILE_TOO_LARGE" };
+  }
+
+  const detectedMagic = detectImageFormat(objectBuffer);
+  if (!detectedMagic || detectedMagic !== expectedFormat) {
+    await deleteWallpaperOrphan(wallpaperId, [key]);
+    return { success: false as const, error: "UNSUPPORTED_FILE_TYPE" };
   }
 
   let processed: Awaited<ReturnType<typeof generateThumbsAndUpload>>;
@@ -382,6 +474,7 @@ export async function finalizeUpload(input: unknown) {
           : null,
         dominantColors: processed.dominantColors,
         pHash: processed.pHash,
+        processingStartedAt: null,
       },
     });
   } catch {
@@ -422,7 +515,7 @@ export async function finalizeUpload(input: unknown) {
       await prisma.moderationQueue.update({
         where: { wallpaperId },
         data: {
-          reviewNotes: `Potential visual duplicate (dHash <= ${DHASH_DUPLICATE_THRESHOLD}): ${matchSummary}`,
+          internalNotes: `Potential visual duplicate (dHash <= ${DHASH_DUPLICATE_THRESHOLD}): ${matchSummary}`,
         },
       });
     }
@@ -446,10 +539,11 @@ export async function finalizeUpload(input: unknown) {
 }
 
 export async function updateWallpaperMetadata(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
+  const { session } = authCheck;
 
   const parsed = updateWallpaperMetadataSchema.safeParse(input);
   if (!parsed.success) {
@@ -545,10 +639,11 @@ export async function updateWallpaperMetadata(input: unknown) {
 }
 
 export async function setOwnWallpaperVisibility(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
+  const { session } = authCheck;
 
   const parsed = wallpaperVisibilitySchema.safeParse(input);
   if (!parsed.success) {
@@ -561,13 +656,21 @@ export async function setOwnWallpaperVisibility(input: unknown) {
 
   const wallpaper = await prisma.wallpaper.findUnique({
     where: { id: parsed.data.wallpaperId },
-    select: { id: true, uploaderId: true, isApproved: true },
+    select: {
+      id: true,
+      uploaderId: true,
+      isApproved: true,
+      hiddenByAdmin: true,
+    },
   });
   if (!wallpaper) {
     return { success: false as const, error: "NOT_FOUND" };
   }
   if (wallpaper.uploaderId !== session.user.id) {
     return { success: false as const, error: "FORBIDDEN" };
+  }
+  if (wallpaper.hiddenByAdmin) {
+    return { success: false as const, error: "MODERATED_HIDDEN" };
   }
   if (!wallpaper.isApproved) {
     return { success: false as const, error: "NOT_APPROVED" };
@@ -587,10 +690,11 @@ export async function setOwnWallpaperVisibility(input: unknown) {
 }
 
 export async function deleteOwnWallpaper(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
+  const { session } = authCheck;
 
   const parsed = deleteOwnWallpaperSchema.safeParse(input);
   if (!parsed.success) {
@@ -619,17 +723,32 @@ export async function deleteOwnWallpaper(input: unknown) {
     return { success: false as const, error: "FORBIDDEN" };
   }
 
-  const keys = [
-    extractS3Key(wallpaper.originalUrl),
-    extractS3Key(wallpaper.thumb400Url),
-    extractS3Key(wallpaper.thumb800Url),
-    extractS3Key(wallpaper.thumb1920Url),
-  ].filter((key): key is string => Boolean(key));
+  const coverUrls = [
+    wallpaper.originalUrl,
+    wallpaper.thumb400Url,
+    wallpaper.thumb800Url,
+    wallpaper.thumb1920Url,
+  ].filter((value): value is string => Boolean(value));
+
+  await prisma.$transaction([
+    ...(coverUrls.length > 0 ?
+      [
+        prisma.collection.updateMany({
+          where: { coverUrl: { in: coverUrls } },
+          data: { coverUrl: null },
+        }),
+      ]
+    : []),
+    prisma.wallpaper.delete({ where: { id: wallpaper.id } }),
+  ]);
+
+  const keys = coverUrls
+    .map((url) => extractS3Key(url))
+    .filter((key): key is string => Boolean(key));
 
   if (keys.length > 0) {
     await deleteManyFromS3(keys);
   }
-  await prisma.wallpaper.delete({ where: { id: wallpaper.id } });
 
   revalidatePath("/upload");
   revalidatePath("/browse");

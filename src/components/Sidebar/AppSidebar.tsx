@@ -25,6 +25,7 @@ import {
   FolderOpenIcon,
   GaugeIcon,
   ImagesIcon,
+  KeyRoundIcon,
   LayoutDashboardIcon,
   ScrollTextIcon,
   SettingsIcon,
@@ -74,12 +75,16 @@ const adminItems: SidebarNavItem[] = [
   { title: "Audit Log", url: "/admin/audit", icon: ScrollTextIcon },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({
+  forcePasswordReset = false,
+}: {
+  forcePasswordReset?: boolean;
+}) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const { data: session } = authClient.useSession();
 
-  const isAdmin = session?.user.role === "admin";
+  const isAdmin = !forcePasswordReset && session?.user.role === "admin";
   const path = pathname ?? "";
 
   useEffect(() => {
@@ -110,104 +115,134 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Gallery</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {items.map((item) => {
-                const active = isActivePath(item.url);
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      isActive={active}
-                      render={
-                        <Link
-                          href={item.url as Route}
-                          aria-current={active ? "page" : undefined}
-                          onClick={closeMobile}>
-                          <item.icon aria-hidden="true" />
-                          <span>{item.title}</span>
-                        </Link>
-                      }
-                      tooltip={item.tooltip ?? item.title}
-                    />
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        {isAdmin ?
+        {forcePasswordReset ?
           <SidebarGroup>
-            <SidebarGroupLabel>Admin</SidebarGroupLabel>
+            <SidebarGroupLabel>Password rotation</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {adminItems.map((item) => {
-                  const isAdminDashboard = item.url === "/admin";
-                  const active =
-                    isAdminDashboard ?
-                      path === "/admin"
-                    : isActivePath(item.url);
-
-                  return (
-                    <SidebarMenuItem key={item.title}>
-                      <SidebarMenuButton
-                        isActive={active}
-                        render={
-                          <Link
-                            href={item.url as Route}
-                            aria-current={active ? "page" : undefined}
-                            onClick={closeMobile}>
-                            <item.icon aria-hidden="true" />
-                            <span>{item.title}</span>
-                          </Link>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={isActivePath("/profile/security")}
+                    render={
+                      <Link
+                        href={"/profile/security" as Route}
+                        aria-current={
+                          isActivePath("/profile/security") ? "page" : undefined
                         }
-                        tooltip={item.tooltip ?? item.title}
-                      />
-                    </SidebarMenuItem>
-                  );
-                })}
+                        onClick={closeMobile}>
+                        <KeyRoundIcon aria-hidden="true" />
+                        <span>Update password</span>
+                      </Link>
+                    }
+                    tooltip="Update password"
+                  />
+                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        : null}
+        : <>
+            <SidebarGroup>
+              <SidebarGroupLabel>Gallery</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {items.map((item) => {
+                    const active = isActivePath(item.url);
+                    return (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton
+                          isActive={active}
+                          render={
+                            <Link
+                              href={item.url as Route}
+                              aria-current={active ? "page" : undefined}
+                              onClick={closeMobile}>
+                              <item.icon aria-hidden="true" />
+                              <span>{item.title}</span>
+                            </Link>
+                          }
+                          tooltip={item.tooltip ?? item.title}
+                        />
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+
+            {isAdmin ?
+              <SidebarGroup>
+                <SidebarGroupLabel>Admin</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {adminItems.map((item) => {
+                      const isAdminDashboard = item.url === "/admin";
+                      const active =
+                        isAdminDashboard ?
+                          path === "/admin"
+                        : isActivePath(item.url);
+
+                      return (
+                        <SidebarMenuItem key={item.title}>
+                          <SidebarMenuButton
+                            isActive={active}
+                            render={
+                              <Link
+                                href={item.url as Route}
+                                aria-current={active ? "page" : undefined}
+                                onClick={closeMobile}>
+                                <item.icon aria-hidden="true" />
+                                <span>{item.title}</span>
+                              </Link>
+                            }
+                            tooltip={item.tooltip ?? item.title}
+                          />
+                        </SidebarMenuItem>
+                      );
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            : null}
+          </>
+        }
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              isActive={isActivePath("/profile") || isActivePath("/profile/security")}
-              render={
-                <Link
-                  href={"/profile" as Route}
-                  aria-current={isActivePath("/profile") ? "page" : undefined}
-                  onClick={closeMobile}>
-                  <UserRoundIcon aria-hidden="true" />
-                  <span>Profile</span>
-                </Link>
-              }
-              tooltip="Profile"
-            />
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              isActive={isActivePath("/settings")}
-              render={
-                <Link
-                  href={"/settings" as Route}
-                  aria-current={isActivePath("/settings") ? "page" : undefined}
-                  onClick={closeMobile}>
-                  <SettingsIcon aria-hidden="true" />
-                  <span>Settings</span>
-                </Link>
-              }
-              tooltip="Settings"
-            />
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
+      {!forcePasswordReset ?
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={isActivePath("/profile") || isActivePath("/profile/security")}
+                render={
+                  <Link
+                    href={"/profile" as Route}
+                    aria-current={isActivePath("/profile") ? "page" : undefined}
+                    onClick={closeMobile}>
+                    <UserRoundIcon aria-hidden="true" />
+                    <span>Profile</span>
+                  </Link>
+                }
+                tooltip="Profile"
+              />
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={isActivePath("/settings")}
+                render={
+                  <Link
+                    href={"/settings" as Route}
+                    aria-current={isActivePath("/settings") ? "page" : undefined}
+                    onClick={closeMobile}>
+                    <SettingsIcon aria-hidden="true" />
+                    <span>Settings</span>
+                  </Link>
+                }
+                tooltip="Settings"
+              />
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+      : null}
 
       <SidebarRail />
     </Sidebar>

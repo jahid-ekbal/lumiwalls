@@ -42,6 +42,7 @@ import {
   TableRow,
 } from "@/components/shadcnui/table";
 import type { UsersSearchParamsType } from "@/lib/zodSchema";
+import { toImagePath } from "@/lib/imageUrl";
 import { setBan } from "@/server/actions/moderation";
 import { deleteUser, setRole } from "@/server/actions/users";
 import { format } from "date-fns";
@@ -397,7 +398,7 @@ const UsersClient = ({
                           <Avatar size="sm">
                             {row.image ?
                               <AvatarImage
-                                src={row.image}
+                                src={toImagePath(row.image) ?? row.image}
                                 alt={row.name}
                               />
                             : null}
@@ -554,6 +555,7 @@ const UsersClient = ({
             </p>
             <Button
               onClick={() => void submitBan()}
+              disabled={busyId !== null}
               variant={banTarget?.banned ? "outline" : "destructive"}>
               {busyId ?
                 <Loader2Icon className="animate-spin" />
@@ -584,7 +586,11 @@ const UsersClient = ({
               : "Update role"}
             </DialogDescription>
           </DialogHeader>
-          <Button onClick={() => void submitRole()}>Confirm</Button>
+          <Button
+            disabled={busyId !== null}
+            onClick={() => void submitRole()}>
+            Confirm
+          </Button>
         </DialogContent>
       </Dialog>
       <Dialog
@@ -616,6 +622,7 @@ const UsersClient = ({
             </Field>
             <Button
               variant="destructive"
+              disabled={busyId !== null}
               onClick={() => void submitDelete()}>
               Delete permanently
             </Button>

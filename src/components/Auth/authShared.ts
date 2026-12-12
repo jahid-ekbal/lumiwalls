@@ -11,7 +11,13 @@ export const AUTH_PRIMARY_BUTTON_CLASS =
 
 export const isSafeCallbackUrl = (value: string | null): value is Route => {
   if (!value) return false;
+  if (/[\u0000-\u001F\u007F\\]/.test(value)) return false;
   if (!value.startsWith("/") || value.startsWith("//")) return false;
   if (value.startsWith("/api")) return false;
-  return true;
+  try {
+    const parsed = new URL(value, "https://lumiwalls.invalid");
+    return parsed.origin === "https://lumiwalls.invalid";
+  } catch {
+    return false;
+  }
 };

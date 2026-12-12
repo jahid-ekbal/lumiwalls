@@ -3,6 +3,7 @@ import { buttonVariants } from "@/components/shadcnui/button";
 import { Card, CardContent, CardTitle } from "@/components/shadcnui/card";
 import { isBanActive, requireActiveUser } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { activeUserWhere, publicWallpaperWhere } from "@/lib/database/visibility";
 import { createMetadata } from "@/lib/metadata";
 import { parseProfileDecorations } from "@/lib/profileDecorations";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,9 @@ const CreatorProfilePage = async ({ params }: CreatorProfilePageProps) => {
     notFound();
   }
 
+  const activeFollowerFilter = activeUserWhere();
+  const visibleWallpapers = publicWallpaperWhere();
+
   const profile = await prisma.user.findUnique({
     where: { handle },
     select: {
@@ -51,6 +55,7 @@ const CreatorProfilePage = async ({ params }: CreatorProfilePageProps) => {
       banned: true,
       banExpires: true,
       followers: {
+        where: { follower: activeFollowerFilter },
         orderBy: { createdAt: "desc" },
         take: 100,
         select: {
@@ -60,6 +65,7 @@ const CreatorProfilePage = async ({ params }: CreatorProfilePageProps) => {
         },
       },
       following: {
+        where: { following: activeFollowerFilter },
         orderBy: { createdAt: "desc" },
         take: 100,
         select: {
@@ -70,9 +76,11 @@ const CreatorProfilePage = async ({ params }: CreatorProfilePageProps) => {
       },
       _count: {
         select: {
-          wallpapers: { where: { isApproved: true, isPublic: true } },
-          followers: true,
-          following: true,
+          wallpapers: {
+            where: { isApproved: true, isPublic: true, hiddenByAdmin: false },
+          },
+          followers: { where: { follower: activeFollowerFilter } },
+          following: { where: { following: activeFollowerFilter } },
         },
       },
     },
@@ -121,6 +129,7 @@ const CreatorProfilePage = async ({ params }: CreatorProfilePageProps) => {
         uploaderId: profile.id,
         isApproved: true,
         isPublic: true,
+        hiddenByAdmin: false,
       },
       _sum: { viewCount: true },
     }),
@@ -146,7 +155,9 @@ const CreatorProfilePage = async ({ params }: CreatorProfilePageProps) => {
         title: true,
         slug: true,
         coverUrl: true,
-        _count: { select: { items: true } },
+        _count: {
+          select: { items: { where: { wallpaper: visibleWallpapers } } },
+        },
       },
     }),
   ]);

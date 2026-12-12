@@ -3,14 +3,25 @@ import { NextResponse } from "next/server";
 
 const PUBLIC_ROUTES = ["/", "/sign-up", "/forgot-password"];
 
+const isSafeInternalTarget = (target: string): boolean => {
+  if (!target || target === "/") return false;
+  if (/[\u0000-\u001F\u007F\\]/.test(target)) return false;
+  if (!target.startsWith("/") || target.startsWith("//")) return false;
+  if (target.startsWith("/api")) return false;
+  try {
+    return (
+      new URL(target, "https://lumiwalls.invalid").origin ===
+      "https://lumiwalls.invalid"
+    );
+  } catch {
+    return false;
+  }
+};
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  if (
-    pathname.startsWith("/api/auth") ||
-    pathname === "/api/health" ||
-    pathname.startsWith("/api/images")
-  ) {
+  if (pathname.startsWith("/api/")) {
     return NextResponse.next();
   }
 
@@ -25,7 +36,7 @@ export async function proxy(request: NextRequest) {
   if (!hasCookie && !isPublicRoute) {
     const signInUrl = new URL("/", request.url);
     const target = `${pathname}${search}`;
-    if (target.startsWith("/") && !target.startsWith("//") && target !== "/") {
+    if (isSafeInternalTarget(target)) {
       signInUrl.searchParams.set("callbackUrl", target);
     }
     return NextResponse.redirect(signInUrl);

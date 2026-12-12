@@ -51,4 +51,3 @@ prisma/*.db-journal
 
 # AI Skills
 # .agents
-bun.lock

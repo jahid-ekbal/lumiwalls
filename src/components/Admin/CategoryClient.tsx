@@ -79,6 +79,7 @@ const CategoryClient = ({ categories }: Props) => {
     null,
   );
   const [deleteCategoryId, setDeleteCategoryId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const categoryForm = useForm<CategoryCreateType>({
     resolver: zodResolver(categoryCreateSchema),
@@ -174,8 +175,10 @@ const CategoryClient = ({ categories }: Props) => {
   };
 
   const handleDeleteCategory = async () => {
-    if (!deleteCategoryId) return;
+    if (!deleteCategoryId || isDeleting) return;
+    setIsDeleting(true);
     const result = await deleteCategory(deleteCategoryId);
+    setIsDeleting(false);
     if (!result.success) {
       toast.error(result.error || "Failed to delete");
       return;
@@ -443,6 +446,7 @@ const CategoryClient = ({ categories }: Props) => {
             </Button>
             <Button
               variant="destructive"
+              disabled={isDeleting}
               onClick={handleDeleteCategory}>
               Delete
             </Button>

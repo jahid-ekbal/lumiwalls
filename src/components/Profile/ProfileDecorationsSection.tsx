@@ -13,6 +13,7 @@ import { Textarea } from "@/components/shadcnui/textarea";
 import {
   BADGE_PRESETS,
   BOTANICAL_SWATCH_PRESETS,
+  linkItemSchema,
   type DecorationBlock,
   type ProfileDecorations,
 } from "@/lib/profileDecorations";
@@ -76,7 +77,7 @@ const createStarterBlock = (type: DecorationBlock["type"]): DecorationBlock => {
         id,
         type: "links",
         title: "Featured links",
-        links: [{ label: "Portfolio", url: "https://lumiwalls.app" }],
+        links: [],
       };
   }
 };
@@ -119,7 +120,11 @@ const ProfileDecorationsSection = ({
       toast.info("You can keep up to 6 decoration cards on your profile.");
       return;
     }
-    commitBlocks([...blocks, createStarterBlock(type)]);
+    const created = createStarterBlock(type);
+    commitBlocks([...blocks, created]);
+    if (type === "links") {
+      setEditingBodyId(created.id);
+    }
   };
 
   const updateBlock = (id: string, next: DecorationBlock) => {
@@ -658,9 +663,13 @@ const ProfileDecorationsSection = ({
                             const entry = linkDrafts[block.id];
                             const label = entry?.label?.trim() ?? "";
                             const url = entry?.url?.trim() ?? "";
-                            if (!label || !/^https?:\/\/.+/i.test(url)) {
+                            const parsedUrl = linkItemSchema.shape.url.safeParse(url);
+                            if (!label || !parsedUrl.success) {
                               toast.error(
-                                "Enter a label and valid http(s) URL.",
+                                parsedUrl.success ?
+                                  "Enter a link label."
+                                : (parsedUrl.error.issues[0]?.message ??
+                                  "Enter a valid http(s) URL."),
                               );
                               return;
                             }

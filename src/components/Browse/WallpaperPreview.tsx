@@ -191,7 +191,7 @@ const LightboxActions = ({
                     <a
                       href={originalPath}
                       target="_blank"
-                      rel="noreferrer">
+                      rel="noopener noreferrer">
                       <ExternalLinkIcon />
                       View original
                     </a>

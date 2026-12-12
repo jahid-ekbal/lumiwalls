@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -103,10 +104,18 @@ const UploadForm = ({
   tags: availableTags,
   remainingQuota,
 }: UploadFormProps) => {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropzoneRef = useRef<HTMLDivElement>(null);
   const replaceButtonRef = useRef<HTMLButtonElement>(null);
   const isFirstPreviewRender = useRef(true);
+
+  const [localRemainingQuota, setLocalRemainingQuota] = useState(remainingQuota);
+  const [prevRemainingQuota, setPrevRemainingQuota] = useState(remainingQuota);
+  if (remainingQuota !== prevRemainingQuota) {
+    setPrevRemainingQuota(remainingQuota);
+    setLocalRemainingQuota(remainingQuota);
+  }
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -333,6 +342,7 @@ const UploadForm = ({
 
       let uploadResponse: Response | null = null;
       let proxyOk = false;
+      let proxyFailureError: string | null = null;
       try {
         const proxyForm = new FormData();
         proxyForm.set("wallpaperId", wallpaperId);
@@ -342,9 +352,35 @@ const UploadForm = ({
           method: "POST",
           body: proxyForm,
         });
-        proxyOk = proxyResponse.ok;
+        if (proxyResponse.ok) {
+          proxyOk = true;
+        } else if (proxyResponse.status < 500) {
+          const payload = (await proxyResponse.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          const code = payload?.error ?? "";
+          proxyFailureError =
+            code === "RATE_LIMITED" ?
+              "Too many uploads this hour. Please wait before trying again."
+            : code === "FILE_TOO_LARGE" ?
+              `This image exceeds the ${formatBytes(MAX_UPLOAD_SIZE)} limit.`
+            : code === "UNSUPPORTED_FILE_TYPE" ?
+              "Please choose a valid JPEG, PNG, WebP, or AVIF image."
+            : code === "PASSWORD_CHANGE_REQUIRED" ?
+              "Please update your temporary password before uploading."
+            : code === "UNAUTHORIZED" ?
+              "Please sign in to upload wallpapers."
+            : "This image could not be accepted. Check the file and try again.";
+        }
       } catch {
         proxyOk = false;
+      }
+
+      if (proxyFailureError) {
+        setErrorMsg(proxyFailureError);
+        toast.error(proxyFailureError);
+        setStage("error");
+        return;
       }
 
       if (!proxyOk) {
@@ -452,6 +488,8 @@ const UploadForm = ({
         thumb800Url: finalizeResult.data.thumb800Url,
         originalUrl: finalizeResult.data.originalUrl,
       });
+      setLocalRemainingQuota((prev) => Math.max(0, prev - 1));
+      router.refresh();
 
       reset({
         title: "",
@@ -820,8 +858,8 @@ const UploadForm = ({
       </div>
 
       <p className="text-caption text-muted-foreground text-center">
-        {remainingQuota > 0 ?
-          `${remainingQuota} of 5 uploads remaining this hour.`
+        {localRemainingQuota > 0 ?
+          `${localRemainingQuota} of 5 uploads remaining this hour.`
         : "Hourly upload limit reached. Try again in a little while."}
       </p>
 
@@ -829,7 +867,7 @@ const UploadForm = ({
         type="submit"
         className="w-full"
         disabled={
-          isSubmitting || !selectedFile || isBusy || remainingQuota <= 0
+          isSubmitting || !selectedFile || isBusy || localRemainingQuota <= 0
         }>
         {isBusy ?
           <>

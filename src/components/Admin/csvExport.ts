@@ -4,8 +4,11 @@ export const downloadCSV = (
   rows: (string | number)[][],
 ) => {
   const escape = (value: string | number) => {
-    const text = String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    const raw = String(value);
+    const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return /[",\r\n]/.test(neutralized) ?
+        `"${neutralized.replace(/"/g, '""')}"`
+      : neutralized;
   };
   const csv = [header, ...rows]
     .map((row) => row.map(escape).join(","))

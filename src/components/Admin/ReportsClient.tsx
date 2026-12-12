@@ -38,6 +38,7 @@ import {
   TableRow,
 } from "@/components/shadcnui/table";
 import type { ReportsSearchParamsType } from "@/lib/zodSchema";
+import { toImagePath } from "@/lib/imageUrl";
 import { resolveReport } from "@/server/actions/moderation";
 import { SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -293,9 +294,10 @@ const ReportsClient = ({ params, counts, totalPages, reports }: Props) => {
               </TableHeader>
               <TableBody>
                 {reports.map((report) => {
-                  const thumb =
+                  const thumb = toImagePath(
                     report.wallpaper.thumb400Url ??
-                    report.wallpaper.thumb800Url;
+                      report.wallpaper.thumb800Url,
+                  );
                   const busy = busyId === report.id;
                   return (
                     <TableRow key={report.id}>
@@ -422,7 +424,11 @@ const ReportsClient = ({ params, counts, totalPages, reports }: Props) => {
               />
               Hide wallpaper from browse (sets isPublic false)
             </label>
-            <Button onClick={() => void submitResolve()}>Apply</Button>
+            <Button
+              disabled={busyId !== null}
+              onClick={() => void submitResolve()}>
+              Apply
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

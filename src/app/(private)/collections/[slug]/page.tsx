@@ -7,8 +7,9 @@ import EmptyState from "@/components/UI/EmptyState";
 import PageHeader from "@/components/UI/PageHeader";
 import { Badge } from "@/components/shadcnui/badge";
 import { buttonVariants } from "@/components/shadcnui/button";
-import { requireActiveUser } from "@/lib/auth/session";
+import { isBanActive, requireActiveUser } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { formatPluralCount } from "@/lib/format";
 import { createMetadata } from "@/lib/metadata";
 import {
@@ -45,14 +46,24 @@ const CollectionDetailPage = async ({
   const raw = await searchParams;
   const previewSlug = (firstParam(raw.preview) ?? "").trim();
 
+  const visibleWallpaperWhere = publicWallpaperWhere();
   const collection = await prisma.collection.findUnique({
     where: { slug },
     include: {
       curator: { select: { id: true, name: true, handle: true } },
-      owner: { select: { id: true, name: true, handle: true } },
+      owner: {
+        select: {
+          id: true,
+          name: true,
+          handle: true,
+          banned: true,
+          banExpires: true,
+        },
+      },
       items: {
-        where: { wallpaper: { isApproved: true, isPublic: true } },
+        where: { wallpaper: visibleWallpaperWhere },
         orderBy: [{ position: "asc" }, { createdAt: "desc" }],
+        take: 200,
         include: {
           wallpaper: {
             include: {
@@ -78,8 +89,13 @@ const CollectionDetailPage = async ({
   const isOwner = !collection.isCurated && collection.ownerId === session.user.id;
   if (collection.isCurated) {
     if (!collection.active && !isAdmin) notFound();
-  } else if (!collection.isPublicToMembers && !isOwner && !isAdmin) {
-    notFound();
+  } else {
+    if (collection.owner && isBanActive(collection.owner) && !isAdmin) {
+      notFound();
+    }
+    if (!collection.isPublicToMembers && !isOwner && !isAdmin) {
+      notFound();
+    }
   }
 
   const wallpaperIds = collection.items.map((item) => item.wallpaper.id);
@@ -112,7 +128,10 @@ const CollectionDetailPage = async ({
         slug: true,
         isPublicToMembers: true,
         _count: { select: { items: true } },
-        items: { select: { wallpaperId: true } },
+        items: {
+          where: { wallpaperId: { in: wallpaperIds } },
+          select: { wallpaperId: true },
+        },
       },
     }),
   ]);

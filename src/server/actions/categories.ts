@@ -6,7 +6,11 @@ import { requireAdminAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import { recordAdminAuditLog } from "@/lib/security/auditLog";
 import { slugify } from "@/lib/slugify";
-import { categoryCreateSchema, categoryUpdateSchema } from "@/lib/zodSchema";
+import {
+  categoryCreateSchema,
+  categoryUpdateSchema,
+  entityIdSchema,
+} from "@/lib/zodSchema";
 
 let cachedIconNames: Set<string> | null = null;
 
@@ -23,13 +27,15 @@ function mapUniqueViolation(error: unknown) {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"
   ) {
-    const target = (error.meta?.target as string[] | undefined) ?? [];
-    if (target.includes("slug")) {
+    const rawTarget = error.meta?.target;
+    const targetText =
+      Array.isArray(rawTarget) ? rawTarget.join(",")
+      : typeof rawTarget === "string" ? rawTarget
+      : error.message;
+    if (targetText.includes("slug")) {
       return { success: false as const, error: "SLUG_EXISTS" as const };
     }
-    if (target.includes("name")) {
-      return { success: false as const, error: "NAME_EXISTS" as const };
-    }
+    return { success: false as const, error: "NAME_EXISTS" as const };
   }
   throw error;
 }
@@ -60,8 +66,10 @@ export async function createCategory(input: unknown) {
   }
 
   const { name, color } = parsed.data;
-  let slug = parsed.data.slug?.trim() ? parsed.data.slug.trim() : slugify(name);
-  if (!slug) slug = slugify(name);
+  const slug = parsed.data.slug?.trim() ? parsed.data.slug.trim() : slugify(name);
+  if (!slug) {
+    return { success: false as const, error: "VALIDATION_ERROR" as const };
+  }
 
   const iconCheck = await validateIcon(parsed.data.icon);
   if (!iconCheck.valid) {
@@ -133,6 +141,9 @@ export async function updateCategory(input: unknown) {
     !submittedSlug || submittedSlug === slugify(existing.name) ?
       slugify(name)
     : submittedSlug;
+  if (!slug) {
+    return { success: false as const, error: "VALIDATION_ERROR" as const };
+  }
 
   const iconCheck = await validateIcon(parsed.data.icon);
   if (!iconCheck.valid) {
@@ -188,10 +199,13 @@ export async function deleteCategory(input: unknown) {
     return { success: false as const, error: authCheck.error };
   }
 
-  const id = typeof input === "string" ? input : (input as { id?: string })?.id;
-  if (!id || typeof id !== "string") {
+  const normalizedInput =
+    typeof input === "string" ? { id: input } : input;
+  const parsed = entityIdSchema.safeParse(normalizedInput);
+  if (!parsed.success) {
     return { success: false as const, error: "VALIDATION_ERROR" as const };
   }
+  const { id } = parsed.data;
 
   const existing = await prisma.category.findUnique({
     where: { id },

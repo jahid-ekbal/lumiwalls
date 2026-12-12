@@ -23,6 +23,7 @@ import { toImagePath } from "@/lib/imageUrl";
 import {
   ChevronRightIcon,
   HelpCircleIcon,
+  KeyRoundIcon,
   LayoutDashboardIcon,
   LogOutIcon,
   SettingsIcon,
@@ -84,23 +85,32 @@ const buildBreadcrumbs = (pathname: string): Crumb[] => {
       });
       continue;
     }
-    const isLast = i === segments.length - 1;
+    const isLast = indexOfSegment(i, segments.length);
+    const isNonRoutableParent =
+      segment === "u" ||
+      (segments[i - 1] === "upload" && segments[i + 1] === "edit");
     const mapped = ROUTE_LABELS[segment];
     const label = mapped ?? (segment.length > 16 ? "Details" : segment);
     crumbs.push({
       label,
-      href: !isLast ? (acc as Route) : undefined,
+      href: !isLast && !isNonRoutableParent ? (acc as Route) : undefined,
     });
   }
   return crumbs;
 };
 
-const PrivateHeader = () => {
+const indexOfSegment = (index: number, length: number) => index === length - 1;
+
+const PrivateHeader = ({
+  forcePasswordReset = false,
+}: {
+  forcePasswordReset?: boolean;
+}) => {
   const { data: session, isPending } = authClient.useSession();
   const pathname = usePathname() ?? "/browse";
 
   const user = session?.user;
-  const isAdmin = user?.role === "admin";
+  const isAdmin = !forcePasswordReset && user?.role === "admin";
   const isAdminRoute = pathname.startsWith("/admin");
   const crumbs = buildBreadcrumbs(pathname);
 
@@ -128,15 +138,19 @@ const PrivateHeader = () => {
                       className="text-muted-foreground size-3.5 shrink-0 opacity-60"
                     />
                   : null}
-                  {crumb.href && !isLast ?
+                  {crumb.href && !isLast && !forcePasswordReset ?
                     <Link
                       href={crumb.href}
                       className="text-foreground/70 hover:text-foreground truncate opacity-60 transition-opacity hover:opacity-100">
                       {crumb.label}
                     </Link>
                   : <span
-                      aria-current="page"
-                      className="text-foreground truncate font-medium">
+                      aria-current={isLast ? "page" : undefined}
+                      className={
+                        isLast ?
+                          "text-foreground truncate font-medium"
+                        : "text-foreground/70 truncate opacity-60"
+                      }>
                       {crumb.label}
                     </span>
                   }
@@ -204,53 +218,66 @@ const PrivateHeader = () => {
               <DropdownMenuSeparator />
 
               <DropdownMenuGroup>
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  render={
-                    <Link href={"/profile" as Route}>
-                      <UserIcon />
-                      Profile
-                    </Link>
-                  }
-                />
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  render={
-                    <Link href={"/dashboard" as Route}>
-                      <LayoutDashboardIcon />
-                      Dashboard
-                    </Link>
-                  }
-                />
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  render={
-                    <Link href={"/settings" as Route}>
-                      <SettingsIcon />
-                      Settings
-                    </Link>
-                  }
-                />
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  render={
-                    <Link href={"/settings/help" as Route}>
-                      <HelpCircleIcon />
-                      Help guide
-                    </Link>
-                  }
-                />
-                {isAdmin ?
+                {forcePasswordReset ?
                   <DropdownMenuItem
                     className="cursor-pointer"
                     render={
-                      <Link href={"/admin" as Route}>
-                        <ShieldIcon />
-                        Admin console
+                      <Link href={"/profile/security" as Route}>
+                        <KeyRoundIcon />
+                        Security
                       </Link>
                     }
                   />
-                : null}
+                : <>
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      render={
+                        <Link href={"/profile" as Route}>
+                          <UserIcon />
+                          Profile
+                        </Link>
+                      }
+                    />
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      render={
+                        <Link href={"/dashboard" as Route}>
+                          <LayoutDashboardIcon />
+                          Dashboard
+                        </Link>
+                      }
+                    />
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      render={
+                        <Link href={"/settings" as Route}>
+                          <SettingsIcon />
+                          Settings
+                        </Link>
+                      }
+                    />
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      render={
+                        <Link href={"/settings/help" as Route}>
+                          <HelpCircleIcon />
+                          Help guide
+                        </Link>
+                      }
+                    />
+                    {isAdmin ?
+                      <DropdownMenuItem
+                        className="cursor-pointer"
+                        render={
+                          <Link href={"/admin" as Route}>
+                            <ShieldIcon />
+                            Admin console
+                          </Link>
+                        }
+                      />
+                    : null}
+                  </>
+                }
               </DropdownMenuGroup>
 
               <DropdownMenuSeparator />

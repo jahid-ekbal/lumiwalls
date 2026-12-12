@@ -69,6 +69,7 @@ const TagClient = ({ tags }: Props) => {
   const [tagDialogOpen, setTagDialogOpen] = useState(false);
   const [editingTag, setEditingTag] = useState<TagRow | null>(null);
   const [deleteTagId, setDeleteTagId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const tagForm = useForm<TagCreateType>({
     resolver: zodResolver(tagCreateSchema),
@@ -137,8 +138,10 @@ const TagClient = ({ tags }: Props) => {
   };
 
   const handleDeleteTag = async () => {
-    if (!deleteTagId) return;
+    if (!deleteTagId || isDeleting) return;
+    setIsDeleting(true);
     const result = await deleteTag(deleteTagId);
+    setIsDeleting(false);
     if (!result.success) {
       toast.error(result.error || "Failed to delete");
       return;
@@ -318,6 +321,7 @@ const TagClient = ({ tags }: Props) => {
             </Button>
             <Button
               variant="destructive"
+              disabled={isDeleting}
               onClick={handleDeleteTag}>
               Delete
             </Button>

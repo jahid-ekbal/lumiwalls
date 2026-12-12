@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/shadcnui/table";
+import { toImagePath } from "@/lib/imageUrl";
 import { setWallpaperFlags } from "@/server/actions/collections";
 import { Loader2Icon, SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -195,7 +196,7 @@ const FlagsClient = ({ count, totalPages, flags }: Props) => {
                           {item.thumb400Url ?
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={item.thumb400Url}
+                              src={toImagePath(item.thumb400Url) ?? item.thumb400Url}
                               alt={item.title}
                               className="rounded-inset size-10 shrink-0 object-cover"
                               loading="lazy"

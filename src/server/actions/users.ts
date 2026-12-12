@@ -202,16 +202,6 @@ export async function deleteUser(input: unknown) {
       id: true,
       role: true,
       email: true,
-      image: true,
-      bannerUrl: true,
-      wallpapers: {
-        select: {
-          originalUrl: true,
-          thumb400Url: true,
-          thumb800Url: true,
-          thumb1920Url: true,
-        },
-      },
     },
   });
   if (!target) {
@@ -221,43 +211,60 @@ export async function deleteUser(input: unknown) {
     return { success: false as const, error: "PROTECTED_ADMIN" as const };
   }
 
-  const keys = [
-    extractS3Key(target.image),
-    extractS3Key(target.bannerUrl),
-    ...target.wallpapers.flatMap((wallpaper) => [
-      extractS3Key(wallpaper.originalUrl),
-      extractS3Key(wallpaper.thumb400Url),
-      extractS3Key(wallpaper.thumb800Url),
-      extractS3Key(wallpaper.thumb1920Url),
-    ]),
-  ].filter((key): key is string => Boolean(key));
-
   const outcome = await prisma.$transaction(async (tx) => {
-    if (target.role === "admin") {
+    await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
+    const lockedTarget = await tx.user.findUnique({
+      where: { id: userId },
+      select: {
+        role: true,
+        image: true,
+        bannerUrl: true,
+        wallpapers: {
+          select: {
+            originalUrl: true,
+            thumb400Url: true,
+            thumb800Url: true,
+            thumb1920Url: true,
+          },
+        },
+      },
+    });
+    if (!lockedTarget) {
+      return { status: "NOT_FOUND" as const, keys: [] as string[] };
+    }
+    if (lockedTarget.role === "admin") {
       await tx.$queryRaw`SELECT id FROM "user" WHERE role = 'admin' FOR UPDATE`;
       const adminCount = await tx.user.count({ where: { role: "admin" } });
       if (adminCount <= 1) {
-        return "LAST_ADMIN" as const;
+        return { status: "LAST_ADMIN" as const, keys: [] as string[] };
       }
     }
+    const keys = [
+      extractS3Key(lockedTarget.image),
+      extractS3Key(lockedTarget.bannerUrl),
+      ...lockedTarget.wallpapers.flatMap((wallpaper) => [
+        extractS3Key(wallpaper.originalUrl),
+        extractS3Key(wallpaper.thumb400Url),
+        extractS3Key(wallpaper.thumb800Url),
+        extractS3Key(wallpaper.thumb1920Url),
+      ]),
+    ].filter((key): key is string => Boolean(key));
+
     await tx.user.delete({ where: { id: userId } });
-    return "OK" as const;
+    return { status: "OK" as const, keys };
   });
 
-  if (outcome === "LAST_ADMIN") {
+  if (outcome.status === "NOT_FOUND") {
+    return { success: false as const, error: "NOT_FOUND" as const };
+  }
+  if (outcome.status === "LAST_ADMIN") {
     return { success: false as const, error: "LAST_ADMIN" as const };
   }
 
+  const keys = outcome.keys;
+
   if (keys.length > 0) {
-    try {
-      await deleteManyFromS3(keys);
-    } catch (error) {
-      console.error(
-        "Failed to delete S3 files for deleted user",
-        userId,
-        error,
-      );
-    }
+    await deleteManyFromS3(keys);
   }
 
   await recordAdminAuditLog({
@@ -298,10 +305,26 @@ export async function setWallpaperVisibility(input: unknown) {
     return { success: false as const, error: "NOT_FOUND" as const };
   }
 
-  await prisma.wallpaper.update({
-    where: { id: wallpaper.id },
-    data: { isPublic: parsed.data.isPublic },
-  });
+  await prisma.$transaction([
+    prisma.wallpaper.update({
+      where: { id: wallpaper.id },
+      data: {
+        isPublic: parsed.data.isPublic,
+        hiddenByAdmin: !parsed.data.isPublic,
+        ...(!parsed.data.isPublic ?
+          { featured: false, editorsPick: false }
+        : {}),
+      },
+    }),
+    ...(!parsed.data.isPublic ?
+      [
+        prisma.featuredPlacement.updateMany({
+          where: { wallpaperId: wallpaper.id, active: true },
+          data: { active: false },
+        }),
+      ]
+    : []),
+  ]);
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,

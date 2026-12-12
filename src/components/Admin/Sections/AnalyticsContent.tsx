@@ -8,21 +8,6 @@ type Props = {
   params: AnalyticsSearchParamsType;
 };
 
-const meanHours = (rows: { createdAt: Date; reviewedAt: Date | null }[]) => {
-  const done = rows.filter(
-    (row): row is { createdAt: Date; reviewedAt: Date } =>
-      row.reviewedAt !== null,
-  );
-  if (done.length === 0) {
-    return null;
-  }
-  const totalMs = done.reduce(
-    (sum, row) => sum + (row.reviewedAt.getTime() - row.createdAt.getTime()),
-    0,
-  );
-  return Math.round((totalMs / done.length / 3600000) * 10) / 10;
-};
-
 const AnalyticsContent = async ({ params }: Props) => {
   await requireAdminUser();
   const days = Number(params.range);
@@ -102,14 +87,16 @@ const AnalyticsContent = async ({ params }: Props) => {
     `,
     prisma.report.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.report.groupBy({ by: ["reason"], _count: { _all: true } }),
-    prisma.moderationQueue.findMany({
-      where: { reviewedAt: { not: null } },
-      select: { createdAt: true, reviewedAt: true },
-    }),
-    prisma.report.findMany({
-      where: { reviewedAt: { not: null } },
-      select: { createdAt: true, reviewedAt: true },
-    }),
+    prisma.$queryRaw<{ avgHours: number | null }[]>`
+      SELECT ROUND((AVG(EXTRACT(EPOCH FROM ("reviewedAt" - "createdAt")) / 3600.0))::numeric, 1)::float AS "avgHours"
+      FROM "moderation_queue"
+      WHERE "reviewedAt" IS NOT NULL
+    `,
+    prisma.$queryRaw<{ avgHours: number | null }[]>`
+      SELECT ROUND((AVG(EXTRACT(EPOCH FROM ("reviewedAt" - "createdAt")) / 3600.0))::numeric, 1)::float AS "avgHours"
+      FROM "report"
+      WHERE "reviewedAt" IS NOT NULL
+    `,
     prisma.wallpaper.findMany({
       where: { isApproved: true, isPublic: true },
       orderBy: [{ viewCount: "desc" }, { createdAt: "desc" }],
@@ -256,8 +243,8 @@ const AnalyticsContent = async ({ params }: Props) => {
         queuePending,
         queueApproved,
         queueRejected,
-        queueLatencyHours: meanHours(queueReviews),
-        reportLatencyHours: meanHours(reportReviews),
+        queueLatencyHours: queueReviews[0]?.avgHours ?? null,
+        reportLatencyHours: reportReviews[0]?.avgHours ?? null,
         collections: totalCollections,
         activeCollections,
         placementsActive,

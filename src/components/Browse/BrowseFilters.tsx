@@ -107,6 +107,7 @@ const BrowseFilters = ({
     sort,
     setSort,
     change,
+    resetAllPill,
     clearAll,
     activeCount,
     hasFilters,
@@ -293,10 +294,7 @@ const BrowseFilters = ({
           type="button"
           size="xs"
           variant={feed === "all" && category === "all" ? "default" : "outline"}
-          onClick={() => {
-            void change(setFeed, "all");
-            void change(setCategory, "all");
-          }}
+          onClick={resetAllPill}
           className="shrink-0 rounded-full px-3">
           <CompassIcon data-icon="inline-start" />
           All

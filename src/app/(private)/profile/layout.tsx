@@ -1,4 +1,3 @@
-import { ProfileNav } from "@/components/Profile/ProfileNav";
 import { buttonVariants } from "@/components/shadcnui/button";
 import PageHeader from "@/components/UI/PageHeader";
 import { createMetadata } from "@/lib/metadata";
@@ -28,7 +27,6 @@ export default function ProfileLayout({ children }: LayoutProps) {
           </Link>
         }
       />
-      <ProfileNav />
       {children}
     </div>
   );

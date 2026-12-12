@@ -26,7 +26,7 @@ import {
 } from "@/components/shadcnui/field";
 import { Input } from "@/components/shadcnui/input";
 import { Textarea } from "@/components/shadcnui/textarea";
-import { signOutCurrentDevice } from "@/lib/auth-client";
+import { authClient, signOutCurrentDevice } from "@/lib/auth-client";
 import {
   deleteOwnAccountSchema,
   profileHandleSchema,
@@ -121,6 +121,7 @@ const SettingsClient = ({
       toast.error(result.error);
       return;
     }
+    await authClient.getSession({ query: { disableCookieCache: true } });
     toast.success("Settings saved");
     router.refresh();
   };
@@ -131,6 +132,7 @@ const SettingsClient = ({
       toast.error(result.error);
       return;
     }
+    await authClient.getSession({ query: { disableCookieCache: true } });
     toast.success(`Handle updated to @${result.handle}`);
     handleForm.reset({ handle: result.handle });
     router.refresh();

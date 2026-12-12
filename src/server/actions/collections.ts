@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@generated/prisma/client";
 import { requireAdminAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { recordAdminAuditLog } from "@/lib/security/auditLog";
 import { slugify } from "@/lib/slugify";
 import {
@@ -10,6 +12,7 @@ import {
   collectionItemSchema,
   collectionReorderSchema,
   collectionUpdateSchema,
+  searchQuerySchema,
   wallpaperFlagsSchema,
 } from "@/lib/zodSchema";
 
@@ -44,6 +47,9 @@ export async function createCollection(input: unknown) {
     parsed.data.slug?.trim() ?
       parsed.data.slug.trim()
     : slugify(parsed.data.title);
+  if (!slug) {
+    return { success: false as const, error: "VALIDATION_ERROR" as const };
+  }
   const existing = await prisma.collection.findUnique({
     where: { slug },
     select: { id: true },
@@ -52,19 +58,30 @@ export async function createCollection(input: unknown) {
     return { success: false as const, error: "SLUG_EXISTS" as const };
   }
 
-  const collection = await prisma.collection.create({
-    data: {
-      title: parsed.data.title.trim(),
-      slug,
-      description: parsed.data.description?.trim() || null,
-      active: parsed.data.active ?? true,
-      isCurated: true,
-      isPublicToMembers: parsed.data.active ?? true,
-      sortOrder: parsed.data.sortOrder ?? 0,
-      curatorId: authCheck.session.user.id,
-    },
-    select: { id: true, slug: true },
-  });
+  let collection: { id: string; slug: string };
+  try {
+    collection = await prisma.collection.create({
+      data: {
+        title: parsed.data.title.trim(),
+        slug,
+        description: parsed.data.description?.trim() || null,
+        active: parsed.data.active ?? true,
+        isCurated: true,
+        isPublicToMembers: parsed.data.active ?? true,
+        sortOrder: parsed.data.sortOrder ?? 0,
+        curatorId: authCheck.session.user.id,
+      },
+      select: { id: true, slug: true },
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return { success: false as const, error: "SLUG_EXISTS" as const };
+    }
+    throw error;
+  }
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,
@@ -98,6 +115,9 @@ export async function updateCollection(input: unknown) {
     parsed.data.slug?.trim() ?
       parsed.data.slug.trim()
     : slugify(parsed.data.title);
+  if (!slug) {
+    return { success: false as const, error: "VALIDATION_ERROR" as const };
+  }
   const conflict = await prisma.collection.findUnique({
     where: { slug },
     select: { id: true },
@@ -106,25 +126,35 @@ export async function updateCollection(input: unknown) {
     return { success: false as const, error: "SLUG_EXISTS" as const };
   }
 
-  const existing = await prisma.collection.findUnique({
-    where: { id: parsed.data.id },
+  const existing = await prisma.collection.findFirst({
+    where: { id: parsed.data.id, isCurated: true },
     select: { id: true, slug: true },
   });
   if (!existing) {
     return { success: false as const, error: "NOT_FOUND" as const };
   }
 
-  await prisma.collection.update({
-    where: { id: parsed.data.id },
-    data: {
-      title: parsed.data.title.trim(),
-      slug,
-      description: parsed.data.description?.trim() || null,
-      active: parsed.data.active ?? true,
-      isPublicToMembers: parsed.data.active ?? true,
-      sortOrder: parsed.data.sortOrder ?? 0,
-    },
-  });
+  try {
+    await prisma.collection.update({
+      where: { id: parsed.data.id },
+      data: {
+        title: parsed.data.title.trim(),
+        slug,
+        description: parsed.data.description?.trim() || null,
+        active: parsed.data.active ?? true,
+        isPublicToMembers: parsed.data.active ?? true,
+        sortOrder: parsed.data.sortOrder ?? 0,
+      },
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return { success: false as const, error: "SLUG_EXISTS" as const };
+    }
+    throw error;
+  }
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,
@@ -135,6 +165,9 @@ export async function updateCollection(input: unknown) {
   });
 
   revalidateCollections(parsed.data.id, slug);
+  if (existing.slug !== slug) {
+    revalidatePath(`/collections/${existing.slug}`);
+  }
   revalidatePath("/admin/audit");
   return { success: true as const };
 }
@@ -154,8 +187,8 @@ export async function deleteCollection(input: unknown) {
     };
   }
 
-  const existing = await prisma.collection.findUnique({
-    where: { id: parsed.data.id },
+  const existing = await prisma.collection.findFirst({
+    where: { id: parsed.data.id, isCurated: true },
     select: { id: true, title: true, slug: true },
   });
   if (!existing) {
@@ -192,24 +225,25 @@ export async function addCollectionItem(input: unknown) {
     };
   }
 
-  const collection = await prisma.collection.findUnique({
-    where: { id: parsed.data.collectionId },
+  const collection = await prisma.collection.findFirst({
+    where: { id: parsed.data.collectionId, isCurated: true },
     select: { id: true, title: true, slug: true },
   });
   if (!collection) {
     return { success: false as const, error: "COLLECTION_NOT_FOUND" as const };
   }
 
+  const activeVisibility = publicWallpaperWhere();
   const wallpaper =
-    (await prisma.wallpaper.findUnique({
-      where: { id: parsed.data.wallpaperId },
-      select: { id: true, title: true, isApproved: true, isPublic: true },
+    (await prisma.wallpaper.findFirst({
+      where: { id: parsed.data.wallpaperId, ...activeVisibility },
+      select: { id: true, title: true },
     })) ??
-    (await prisma.wallpaper.findUnique({
-      where: { slug: parsed.data.wallpaperId },
-      select: { id: true, title: true, isApproved: true, isPublic: true },
+    (await prisma.wallpaper.findFirst({
+      where: { slug: parsed.data.wallpaperId, ...activeVisibility },
+      select: { id: true, title: true },
     }));
-  if (!wallpaper || !wallpaper.isApproved || !wallpaper.isPublic) {
+  if (!wallpaper) {
     return { success: false as const, error: "NOT_AVAILABLE" as const };
   }
 
@@ -280,11 +314,13 @@ export async function removeCollectionItem(input: unknown) {
     },
     select: {
       id: true,
-      collection: { select: { id: true, title: true, slug: true } },
+      collection: {
+        select: { id: true, title: true, slug: true, isCurated: true },
+      },
       wallpaper: { select: { title: true } },
     },
   });
-  if (!existing) {
+  if (!existing || !existing.collection.isCurated) {
     return { success: false as const, error: "NOT_FOUND" as const };
   }
 
@@ -318,27 +354,28 @@ export async function reorderCollectionItems(input: unknown) {
     };
   }
 
-  const rows = await prisma.collectionItem.findMany({
-    where: {
-      collectionId: parsed.data.collectionId,
-      wallpaperId: { in: parsed.data.wallpaperIds },
-    },
-    select: { wallpaperId: true },
-  });
-  if (rows.length !== parsed.data.wallpaperIds.length) {
-    return { success: false as const, error: "NOT_FOUND" as const };
-  }
-
-  const collection = await prisma.collection.findUnique({
-    where: { id: parsed.data.collectionId },
+  const collection = await prisma.collection.findFirst({
+    where: { id: parsed.data.collectionId, isCurated: true },
     select: { id: true, title: true, slug: true },
   });
   if (!collection) {
     return { success: false as const, error: "NOT_FOUND" as const };
   }
 
+  const uniqueIds = [...new Set(parsed.data.wallpaperIds)];
+  const rows = await prisma.collectionItem.findMany({
+    where: {
+      collectionId: parsed.data.collectionId,
+      wallpaperId: { in: uniqueIds },
+    },
+    select: { wallpaperId: true },
+  });
+  if (rows.length !== uniqueIds.length) {
+    return { success: false as const, error: "NOT_FOUND" as const };
+  }
+
   await prisma.$transaction(
-    parsed.data.wallpaperIds.map((wallpaperId, position) =>
+    uniqueIds.map((wallpaperId, position) =>
       prisma.collectionItem.update({
         where: {
           collectionId_wallpaperId: {
@@ -382,8 +419,8 @@ export async function setCollectionCover(input: unknown) {
     };
   }
 
-  const collection = await prisma.collection.findUnique({
-    where: { id: parsed.data.collectionId },
+  const collection = await prisma.collection.findFirst({
+    where: { id: parsed.data.collectionId, isCurated: true },
     select: { id: true, title: true, slug: true },
   });
   if (!collection) {
@@ -404,6 +441,7 @@ export async function setCollectionCover(input: unknown) {
           title: true,
           isApproved: true,
           isPublic: true,
+          hiddenByAdmin: true,
           thumb800Url: true,
           thumb400Url: true,
           originalUrl: true,
@@ -418,7 +456,7 @@ export async function setCollectionCover(input: unknown) {
     };
   }
   const wallpaper = item.wallpaper;
-  if (!wallpaper.isApproved || !wallpaper.isPublic) {
+  if (!wallpaper.isApproved || !wallpaper.isPublic || wallpaper.hiddenByAdmin) {
     return { success: false as const, error: "NOT_AVAILABLE" as const };
   }
 
@@ -457,11 +495,14 @@ export async function setWallpaperFlags(input: unknown) {
     };
   }
 
-  const wallpaper = await prisma.wallpaper.findUnique({
-    where: { id: parsed.data.wallpaperId },
-    select: { id: true, title: true, isApproved: true, isPublic: true },
+  const wallpaper = await prisma.wallpaper.findFirst({
+    where: {
+      id: parsed.data.wallpaperId,
+      ...publicWallpaperWhere(),
+    },
+    select: { id: true, title: true },
   });
-  if (!wallpaper || !wallpaper.isApproved || !wallpaper.isPublic) {
+  if (!wallpaper) {
     return { success: false as const, error: "NOT_AVAILABLE" as const };
   }
 
@@ -489,17 +530,25 @@ export async function setWallpaperFlags(input: unknown) {
   return { success: true as const };
 }
 
-export async function searchApprovedWallpapers(query: string) {
+export async function searchApprovedWallpapers(queryInput: unknown) {
   const authCheck = await requireAdminAction();
   if (!authCheck.authorized) {
     return { success: false as const, error: authCheck.error, items: [] };
   }
 
-  const trimmed = query.trim();
+  const parsedQuery = searchQuerySchema.safeParse(queryInput);
+  if (!parsedQuery.success) {
+    return {
+      success: false as const,
+      error: "VALIDATION_ERROR" as const,
+      items: [],
+    };
+  }
+
+  const trimmed = parsedQuery.data;
   const items = await prisma.wallpaper.findMany({
     where: {
-      isApproved: true,
-      isPublic: true,
+      ...publicWallpaperWhere(),
       ...(trimmed ?
         {
           OR: [

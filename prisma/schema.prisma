@@ -199,10 +199,12 @@ model Wallpaper {
   dominantColors   String[] @default([])
   pHash            String?  @db.VarChar(64)
 
-  isPublic    Boolean @default(true)
-  isApproved  Boolean @default(false)
-  featured    Boolean @default(false)
-  editorsPick Boolean @default(false)
+  isPublic            Boolean   @default(true)
+  isApproved          Boolean   @default(false)
+  hiddenByAdmin       Boolean   @default(false)
+  featured            Boolean   @default(false)
+  editorsPick         Boolean   @default(false)
+  processingStartedAt DateTime?
 
   downloadCount Int @default(0)
   viewCount     Int @default(0)
@@ -245,9 +247,10 @@ model ModerationQueue {
   wallpaperId String           @unique
   wallpaper   Wallpaper        @relation(fields: [wallpaperId], references: [id], onDelete: Cascade)
   status      ModerationStatus @default(PENDING)
-  reviewerId  String?
-  reviewer    User?            @relation("ModerationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
-  reviewNotes String?          @db.Text
+  reviewerId    String?
+  reviewer      User?            @relation("ModerationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewNotes   String?          @db.Text
+  internalNotes String?          @db.Text
   createdAt   DateTime         @default(now())
   reviewedAt  DateTime?
   updatedAt   DateTime         @updatedAt

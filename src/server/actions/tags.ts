@@ -6,20 +6,22 @@ import { requireAdminAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import { recordAdminAuditLog } from "@/lib/security/auditLog";
 import { slugify } from "@/lib/slugify";
-import { tagCreateSchema, tagUpdateSchema } from "@/lib/zodSchema";
+import { entityIdSchema, tagCreateSchema, tagUpdateSchema } from "@/lib/zodSchema";
 
 function mapUniqueViolation(error: unknown) {
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"
   ) {
-    const target = (error.meta?.target as string[] | undefined) ?? [];
-    if (target.includes("slug")) {
+    const rawTarget = error.meta?.target;
+    const targetText =
+      Array.isArray(rawTarget) ? rawTarget.join(",")
+      : typeof rawTarget === "string" ? rawTarget
+      : error.message;
+    if (targetText.includes("slug")) {
       return { success: false as const, error: "SLUG_EXISTS" as const };
     }
-    if (target.includes("name")) {
-      return { success: false as const, error: "NAME_EXISTS" as const };
-    }
+    return { success: false as const, error: "NAME_EXISTS" as const };
   }
   throw error;
 }
@@ -41,11 +43,13 @@ export async function createTag(input: unknown) {
 
   const rawName = parsed.data.name.trim();
   const normalizedName = rawName.toLowerCase();
-  let slug =
+  const slug =
     parsed.data.slug?.trim() ?
       parsed.data.slug.trim()
     : slugify(normalizedName);
-  if (!slug) slug = slugify(normalizedName);
+  if (!slug) {
+    return { success: false as const, error: "VALIDATION_ERROR" as const };
+  }
 
   const existingName = await prisma.tag.findUnique({
     where: { name: normalizedName },
@@ -113,6 +117,9 @@ export async function updateTag(input: unknown) {
     !submittedSlug || submittedSlug === slugify(existing.name) ?
       slugify(normalizedName)
     : submittedSlug;
+  if (!slug) {
+    return { success: false as const, error: "VALIDATION_ERROR" as const };
+  }
 
   const nameConflict = await prisma.tag.findFirst({
     where: { name: normalizedName, id: { not: id } },
@@ -160,10 +167,13 @@ export async function deleteTag(input: unknown) {
     return { success: false as const, error: authCheck.error };
   }
 
-  const id = typeof input === "string" ? input : (input as { id?: string })?.id;
-  if (!id || typeof id !== "string") {
+  const normalizedInput =
+    typeof input === "string" ? { id: input } : input;
+  const parsed = entityIdSchema.safeParse(normalizedInput);
+  if (!parsed.success) {
     return { success: false as const, error: "VALIDATION_ERROR" as const };
   }
+  const { id } = parsed.data;
 
   const existing = await prisma.tag.findUnique({ where: { id } });
   if (!existing) {

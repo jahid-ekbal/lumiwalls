@@ -1,9 +1,10 @@
+import ProfileFavorites from "@/components/Profile/ProfileFavorites";
+import ProfileIdentity from "@/components/Profile/ProfileIdentity";
 import { requireActiveUser } from "@/lib/auth/session";
 import { createMetadata } from "@/lib/metadata";
 import { profileParamsSchema } from "@/lib/zodSchema";
 import { redirect } from "next/navigation";
 import type { Route } from "next";
-import ProfileIdentity from "@/components/Profile/ProfileIdentity";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,11 @@ const ProfilePage = async ({ searchParams }: ProfilePageProps) => {
     redirect(
       ("/profile/security" + (forceReset ? "?forceReset=1" : "")) as Route,
     );
+  }
+
+  if (tab === "favorites") {
+    const previewSlug = (firstParam(raw.preview) ?? "").trim();
+    return <ProfileFavorites previewSlug={previewSlug} />;
   }
 
   return <ProfileIdentity />;

@@ -49,6 +49,7 @@ import {
 } from "@/components/shadcnui/table";
 import { Textarea } from "@/components/shadcnui/textarea";
 import { formatDate } from "@/lib/format";
+import { toImagePath } from "@/lib/imageUrl";
 import type { ModerationSearchParamsType } from "@/lib/zodSchema";
 import {
   bulkReviewWallpapers,
@@ -79,6 +80,7 @@ type QueueItem = {
   id: string;
   status: string;
   reviewNotes: string | null;
+  internalNotes: string | null;
   createdAt: string;
   reviewedAt: string | null;
   reviewer: { id: string; name: string; email: string } | null;
@@ -707,7 +709,7 @@ const ModerationClient = ({
                             {thumb ?
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
-                                src={thumb}
+                                src={toImagePath(thumb) ?? thumb}
                                 alt={item.wallpaper.title}
                                 className="size-10 shrink-0 rounded-inset object-cover"
                                 loading="lazy"
@@ -774,6 +776,13 @@ const ModerationClient = ({
                             {item.reviewer ?
                               <span className="text-muted-foreground text-xs">
                                 {`${item.reviewer.email} on ${formatISO(item.reviewedAt)}`}
+                              </span>
+                            : null}
+                            {item.internalNotes ?
+                              <span
+                                title={item.internalNotes}
+                                className="text-warning text-xs font-medium">
+                                {item.internalNotes}
                               </span>
                             : null}
                           </div>
@@ -878,9 +887,10 @@ const ModerationClient = ({
                 </TableHeader>
                 <TableBody>
                   {reports.map((report) => {
-                    const thumb =
+                    const thumb = toImagePath(
                       report.wallpaper.thumb400Url ??
-                      report.wallpaper.thumb800Url;
+                        report.wallpaper.thumb800Url,
+                    );
                     const busy = busyId === report.id;
                     return (
                       <TableRow key={report.id}>
@@ -1129,6 +1139,7 @@ const ModerationClient = ({
               </Select>
             </Field>
             <Button
+              disabled={busyId !== null}
               onClick={() => void submitBan()}
               variant={banTarget?.banned ? "outline" : "destructive"}>
               {banTarget?.banned ? "Unban" : "Ban"}
@@ -1179,7 +1190,11 @@ const ModerationClient = ({
               />
               Hide wallpaper from browse (sets isPublic false)
             </label>
-            <Button onClick={() => void submitResolve()}>Apply</Button>
+            <Button
+              disabled={busyId !== null}
+              onClick={() => void submitResolve()}>
+              Apply
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -1203,6 +1218,7 @@ const ModerationClient = ({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <Button
               variant="destructive"
+              disabled={busyId !== null}
               onClick={() => void submitDelete()}>
               Delete permanently
             </Button>
@@ -1232,7 +1248,10 @@ const ModerationClient = ({
               {thumbFor(previewItem) ?
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={thumbFor(previewItem) as string}
+                  src={
+                    toImagePath(thumbFor(previewItem)) ??
+                    (thumbFor(previewItem) as string)
+                  }
                   alt={previewItem.wallpaper.title}
                   className="max-h-[60vh] w-full rounded-2xl object-contain"
                 />

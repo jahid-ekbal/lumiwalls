@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import sharp from "sharp";
 
 import { verifyPasswordFunction } from "@/lib/argon2";
-import { getActiveSession, isBanActive } from "@/lib/auth/session";
+import { isBanActive, requireUnlockedAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import { serverEnv } from "@/lib/env/serverEnv";
 import {
@@ -21,7 +21,10 @@ import {
 } from "@/lib/profileDecorations";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { detectImageFormat } from "@/lib/storage/fileValidation";
-import { SAFE_SHARP_OPTIONS } from "@/lib/storage/imageProcessor";
+import {
+  SAFE_SHARP_OPTIONS,
+  isMatchingRasterMetadata,
+} from "@/lib/storage/imageProcessor";
 import {
   ALLOWED_MIME_TYPES,
   MAX_UPLOAD_SIZE,
@@ -58,10 +61,17 @@ const buildPublicUrl = (key: string): string => {
 };
 
 export async function updateProfile(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "You need to sign in first" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return {
+      success: false as const,
+      error:
+        authCheck.error === "PASSWORD_CHANGE_REQUIRED" ?
+          "Update your temporary password first"
+        : "You need to sign in first",
+    };
   }
+  const { session } = authCheck;
 
   const parsed = profileUpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -92,10 +102,17 @@ export async function updateProfile(input: unknown) {
 }
 
 export async function updateProfileHandle(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "You need to sign in first" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return {
+      success: false as const,
+      error:
+        authCheck.error === "PASSWORD_CHANGE_REQUIRED" ?
+          "Update your temporary password first"
+        : "You need to sign in first",
+    };
   }
+  const { session } = authCheck;
 
   const rateCheck = await consumeRateLimit({
     key: `handle:${session.user.id}`,
@@ -132,10 +149,23 @@ export async function updateProfileHandle(input: unknown) {
 
   const previousHandle = session.user.handle;
 
-  await prisma.user.update({
-    where: { id: session.user.id },
-    data: { handle: nextHandle },
-  });
+  try {
+    await prisma.user.update({
+      where: { id: session.user.id },
+      data: { handle: nextHandle },
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return {
+        success: false as const,
+        error: "That handle is already taken",
+      };
+    }
+    throw error;
+  }
 
   revalidatePath("/profile");
   revalidatePath("/settings");
@@ -148,10 +178,17 @@ export async function updateProfileHandle(input: unknown) {
 }
 
 export async function saveInlineProfile(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "You need to sign in first" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return {
+      success: false as const,
+      error:
+        authCheck.error === "PASSWORD_CHANGE_REQUIRED" ?
+          "Update your temporary password first"
+        : "You need to sign in first",
+    };
   }
+  const { session } = authCheck;
 
   const raw =
     input && typeof input === "object" ?
@@ -231,26 +268,40 @@ export async function saveInlineProfile(input: unknown) {
     }
   }
 
-  const saved = await prisma.user.update({
-    where: { id: session.user.id },
-    data: {
-      name: parsedIdentity.data.name,
-      bio: clearEmpty(parsedIdentity.data.bio),
-      location: clearEmpty(parsedIdentity.data.location),
-      ...(nextHandle && nextHandle !== previousHandle ?
-        { handle: nextHandle }
-      : {}),
-      profileDecorations:
-        parsedDecorations.data as unknown as Prisma.InputJsonValue,
-    },
-    select: {
-      name: true,
-      bio: true,
-      location: true,
-      handle: true,
-      profileDecorations: true,
-    },
-  });
+  let saved;
+  try {
+    saved = await prisma.user.update({
+      where: { id: session.user.id },
+      data: {
+        name: parsedIdentity.data.name,
+        bio: clearEmpty(parsedIdentity.data.bio),
+        location: clearEmpty(parsedIdentity.data.location),
+        ...(nextHandle && nextHandle !== previousHandle ?
+          { handle: nextHandle }
+        : {}),
+        profileDecorations:
+          parsedDecorations.data as unknown as Prisma.InputJsonValue,
+      },
+      select: {
+        name: true,
+        bio: true,
+        location: true,
+        handle: true,
+        profileDecorations: true,
+      },
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return {
+        success: false as const,
+        error: "That handle is already taken",
+      };
+    }
+    throw error;
+  }
 
   const ensuredHandle = saved.handle ?? (await ensureHandle(session.user.id));
 
@@ -277,10 +328,17 @@ export async function saveInlineProfile(input: unknown) {
 }
 
 export async function updateProfileImage(formData: FormData) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "You need to sign in first" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return {
+      success: false as const,
+      error:
+        authCheck.error === "PASSWORD_CHANGE_REQUIRED" ?
+          "Update your temporary password first"
+        : "You need to sign in first",
+    };
   }
+  const { session } = authCheck;
 
   const rateCheck = await consumeRateLimit({
     key: `profile-media:${session.user.id}`,
@@ -342,7 +400,7 @@ export async function updateProfileImage(formData: FormData) {
     const metadata = await sharp(buffer, SAFE_SHARP_OPTIONS)
       .rotate()
       .metadata();
-    if (!metadata.format || metadata.format !== detected) {
+    if (!isMatchingRasterMetadata(detected, metadata)) {
       return {
         success: false as const,
         error: "Unsupported or corrupted image file",
@@ -394,10 +452,17 @@ export async function updateProfileImage(formData: FormData) {
 }
 
 export async function removeProfileImage(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "You need to sign in first" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return {
+      success: false as const,
+      error:
+        authCheck.error === "PASSWORD_CHANGE_REQUIRED" ?
+          "Update your temporary password first"
+        : "You need to sign in first",
+    };
   }
+  const { session } = authCheck;
 
   const parsed = clearProfileImageSchema.safeParse(input);
   if (!parsed.success) {
@@ -431,26 +496,29 @@ export async function removeProfileImage(input: unknown) {
   return { success: true as const };
 }
 
-export async function completePasswordRotation() {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const };
-  }
-
-  await prisma.user.update({
-    where: { id: session.user.id },
-    data: { mustChangePassword: false },
-  });
-
-  revalidatePath("/profile");
-  revalidatePath("/browse");
-  return { success: true as const };
-}
-
 export async function deleteOwnAccount(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "You need to sign in first" };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return {
+      success: false as const,
+      error:
+        authCheck.error === "PASSWORD_CHANGE_REQUIRED" ?
+          "Update your temporary password first"
+        : "You need to sign in first",
+    };
+  }
+  const { session } = authCheck;
+
+  const rateCheck = await consumeRateLimit({
+    key: `delete-account:${session.user.id}`,
+    limit: 5,
+    windowMs: 60 * 60 * 1000,
+  });
+  if (!rateCheck.allowed) {
+    return {
+      success: false as const,
+      error: "Too many account deletion attempts. Please wait and try again.",
+    };
   }
 
   const parsed = deleteOwnAccountSchema.safeParse(input);
@@ -467,19 +535,9 @@ export async function deleteOwnAccount(input: unknown) {
       id: true,
       email: true,
       role: true,
-      image: true,
-      bannerUrl: true,
       accounts: {
         where: { providerId: "credential" },
         select: { password: true },
-      },
-      wallpapers: {
-        select: {
-          originalUrl: true,
-          thumb400Url: true,
-          thumb800Url: true,
-          thumb1920Url: true,
-        },
       },
     },
   });
@@ -511,48 +569,83 @@ export async function deleteOwnAccount(input: unknown) {
   }
 
   const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${target.id} FOR UPDATE`;
     if (target.role === "admin") {
       await tx.$queryRaw`SELECT id FROM "user" WHERE role = 'admin' FOR UPDATE`;
       const adminCount = await tx.user.count({ where: { role: "admin" } });
       if (adminCount <= 1) {
-        return "LAST_ADMIN" as const;
+        return { status: "LAST_ADMIN" as const, keys: [] as string[] };
       }
     }
+    const lockedUser = await tx.user.findUnique({
+      where: { id: target.id },
+      select: {
+        image: true,
+        bannerUrl: true,
+        wallpapers: {
+          select: {
+            originalUrl: true,
+            thumb400Url: true,
+            thumb800Url: true,
+            thumb1920Url: true,
+          },
+        },
+      },
+    });
+    const keys =
+      lockedUser ?
+        [
+          extractS3Key(lockedUser.image),
+          extractS3Key(lockedUser.bannerUrl),
+          ...lockedUser.wallpapers.flatMap((wallpaper) => [
+            extractS3Key(wallpaper.originalUrl),
+            extractS3Key(wallpaper.thumb400Url),
+            extractS3Key(wallpaper.thumb800Url),
+            extractS3Key(wallpaper.thumb1920Url),
+          ]),
+        ].filter((key): key is string => Boolean(key))
+      : [];
+
     await tx.user.delete({ where: { id: target.id } });
-    return "OK" as const;
+    return { status: "OK" as const, keys };
   });
 
-  if (outcome === "LAST_ADMIN") {
+  if (outcome.status === "LAST_ADMIN") {
     return {
       success: false as const,
       error: "Cannot delete the last remaining admin account",
     };
   }
 
-  const s3Keys = [
-    extractS3Key(target.image),
-    extractS3Key(target.bannerUrl),
-    ...target.wallpapers.flatMap((wallpaper) => [
-      extractS3Key(wallpaper.originalUrl),
-      extractS3Key(wallpaper.thumb400Url),
-      extractS3Key(wallpaper.thumb800Url),
-      extractS3Key(wallpaper.thumb1920Url),
-    ]),
-  ].filter((key): key is string => Boolean(key));
-
-  if (s3Keys.length > 0) {
-    await deleteManyFromS3(s3Keys);
+  if (outcome.keys.length > 0) {
+    await deleteManyFromS3(outcome.keys);
   }
 
   return { success: true as const };
 }
 
 export async function toggleFollow(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
     return {
       success: false as const,
-      error: "Sign in to follow creators",
+      error:
+        authCheck.error === "PASSWORD_CHANGE_REQUIRED" ?
+          "Update your temporary password first"
+        : "Sign in to follow creators",
+    };
+  }
+  const { session } = authCheck;
+
+  const rateCheck = await consumeRateLimit({
+    key: `follow:${session.user.id}`,
+    limit: 60,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rateCheck.allowed) {
+    return {
+      success: false as const,
+      error: "Too many follow requests. Please wait a moment.",
     };
   }
 

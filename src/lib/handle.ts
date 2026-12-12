@@ -1,5 +1,6 @@
 import prisma from "@/lib/database/dbClient";
 import { slugify } from "@/lib/slugify";
+import { RESERVED_HANDLES } from "@/lib/zodSchema";
 
 const HANDLE_SUFFIX_LENGTH = 6;
 const HANDLE_MAX_ATTEMPTS = 4;
@@ -27,11 +28,12 @@ export const ensureHandle = async (userId: string): Promise<string | null> => {
   }
 
   const base = slugify(user.name) || "user";
+  const allowBareBase = base.length >= 3 && !RESERVED_HANDLES.has(base);
 
   for (let attempt = 0; attempt < HANDLE_MAX_ATTEMPTS; attempt++) {
     const candidate =
-      attempt === 0 ? base : (
-        `${base.slice(0, 40 - HANDLE_SUFFIX_LENGTH - 1)}-${crypto
+      attempt === 0 && allowBareBase ? base : (
+        `${base.slice(0, 36 - HANDLE_SUFFIX_LENGTH - 1)}-${crypto
           .randomUUID()
           .replace(/-/g, "")
           .slice(0, HANDLE_SUFFIX_LENGTH)}`

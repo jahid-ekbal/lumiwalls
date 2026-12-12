@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getActiveSession } from "@/lib/auth/session";
+import { Prisma } from "@generated/prisma/client";
+import { requireUnlockedAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { slugify } from "@/lib/slugify";
 import {
@@ -21,10 +23,11 @@ function revalidateBoards(slug?: string) {
 }
 
 export async function createPersonalBoard(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" as const };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
+  const { session } = authCheck;
 
   const rateCheck = await consumeRateLimit({
     key: `board-create:${session.user.id}`,
@@ -44,44 +47,50 @@ export async function createPersonalBoard(input: unknown) {
     };
   }
 
-  const count = await prisma.collection.count({
-    where: { ownerId: session.user.id },
-  });
-  if (count >= 40) {
-    return { success: false as const, error: "BOARD_LIMIT_REACHED" as const };
-  }
-
   const baseSlug = slugify(parsed.data.title) || "board";
   const slug = `${baseSlug.slice(0, 72)}-${crypto.randomUUID().slice(0, 6)}`;
 
-  const board = await prisma.collection.create({
-    data: {
-      title: parsed.data.title.trim(),
-      slug,
-      description: parsed.data.description?.trim() || null,
-      active: true,
-      isCurated: false,
-      isPublicToMembers: parsed.data.isPublicToMembers ?? true,
-      ownerId: session.user.id,
-      sortOrder: count,
-    },
-    select: {
-      id: true,
-      title: true,
-      slug: true,
-      isPublicToMembers: true,
-    },
+  const board = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${session.user.id} FOR UPDATE`;
+    const count = await tx.collection.count({
+      where: { ownerId: session.user.id },
+    });
+    if (count >= 40) {
+      return null;
+    }
+    return tx.collection.create({
+      data: {
+        title: parsed.data.title.trim(),
+        slug,
+        description: parsed.data.description?.trim() || null,
+        active: true,
+        isCurated: false,
+        isPublicToMembers: parsed.data.isPublicToMembers ?? true,
+        ownerId: session.user.id,
+        sortOrder: count,
+      },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        isPublicToMembers: true,
+      },
+    });
   });
+  if (!board) {
+    return { success: false as const, error: "BOARD_LIMIT_REACHED" as const };
+  }
 
   revalidateBoards(board.slug);
   return { success: true as const, data: board };
 }
 
 export async function updatePersonalBoard(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" as const };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
+  const { session } = authCheck;
 
   const parsed = personalBoardUpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -114,10 +123,11 @@ export async function updatePersonalBoard(input: unknown) {
 }
 
 export async function deletePersonalBoard(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" as const };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
+  const { session } = authCheck;
 
   const parsed = personalBoardUpdateSchema.pick({ id: true }).safeParse(input);
   if (!parsed.success) {
@@ -142,9 +152,19 @@ export async function deletePersonalBoard(input: unknown) {
 }
 
 export async function toggleWallpaperInBoard(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" as const };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
+  }
+  const { session } = authCheck;
+
+  const rateCheck = await consumeRateLimit({
+    key: `board-toggle:${session.user.id}`,
+    limit: 120,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rateCheck.allowed) {
+    return { success: false as const, error: "RATE_LIMITED" as const };
   }
 
   const parsed = boardToggleItemSchema.safeParse(input);
@@ -169,8 +189,7 @@ export async function toggleWallpaperInBoard(input: unknown) {
     prisma.wallpaper.findFirst({
       where: {
         id: parsed.data.wallpaperId,
-        isApproved: true,
-        isPublic: true,
+        ...publicWallpaperWhere(),
       },
       select: {
         id: true,
@@ -187,46 +206,84 @@ export async function toggleWallpaperInBoard(input: unknown) {
     return { success: false as const, error: "NOT_AVAILABLE" as const };
   }
 
-  const existing = await prisma.collectionItem.findUnique({
-    where: {
-      collectionId_wallpaperId: {
-        collectionId: board.id,
-        wallpaperId: wallpaper.id,
+  const outcome = await prisma.$transaction(async (tx) => {
+    const existing = await tx.collectionItem.findUnique({
+      where: {
+        collectionId_wallpaperId: {
+          collectionId: board.id,
+          wallpaperId: wallpaper.id,
+        },
       },
-    },
-    select: { id: true },
-  });
+      select: { id: true },
+    });
 
-  if (existing) {
-    await prisma.collectionItem.delete({ where: { id: existing.id } });
-    revalidateBoards(board.slug);
-    return { success: true as const, saved: false as const };
-  }
-
-  const maxPos = await prisma.collectionItem.findFirst({
-    where: { collectionId: board.id },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-
-  await prisma.collectionItem.create({
-    data: {
-      collectionId: board.id,
-      wallpaperId: wallpaper.id,
-      position: (maxPos?.position ?? -1) + 1,
-    },
-  });
-
-  if (!board.coverUrl) {
-    const cover = wallpaper.thumb800Url ?? wallpaper.thumb400Url;
-    if (cover) {
-      await prisma.collection.update({
-        where: { id: board.id },
-        data: { coverUrl: cover },
-      });
+    if (existing) {
+      await tx.collectionItem.delete({ where: { id: existing.id } });
+      const removedUrls = [wallpaper.thumb800Url, wallpaper.thumb400Url].filter(
+        Boolean,
+      );
+      if (board.coverUrl && removedUrls.includes(board.coverUrl)) {
+        const nextItem = await tx.collectionItem.findFirst({
+          where: {
+            collectionId: board.id,
+            wallpaper: publicWallpaperWhere(),
+          },
+          orderBy: [{ position: "asc" }, { createdAt: "desc" }],
+          select: {
+            wallpaper: { select: { thumb800Url: true, thumb400Url: true } },
+          },
+        });
+        await tx.collection.update({
+          where: { id: board.id },
+          data: {
+            coverUrl:
+              nextItem?.wallpaper.thumb800Url ??
+              nextItem?.wallpaper.thumb400Url ??
+              null,
+          },
+        });
+      }
+      return { saved: false as const };
     }
-  }
+
+    const maxPos = await tx.collectionItem.findFirst({
+      where: { collectionId: board.id },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+
+    try {
+      await tx.collectionItem.create({
+        data: {
+          collectionId: board.id,
+          wallpaperId: wallpaper.id,
+          position: (maxPos?.position ?? -1) + 1,
+        },
+      });
+    } catch (error) {
+      if (
+        !(
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        )
+      ) {
+        throw error;
+      }
+    }
+
+    if (!board.coverUrl) {
+      const cover = wallpaper.thumb800Url ?? wallpaper.thumb400Url;
+      if (cover) {
+        await tx.collection.update({
+          where: { id: board.id },
+          data: { coverUrl: cover },
+        });
+      }
+    }
+
+    return { saved: true as const };
+  });
 
   revalidateBoards(board.slug);
-  return { success: true as const, saved: true as const };
+  return { success: true as const, saved: outcome.saved };
 }

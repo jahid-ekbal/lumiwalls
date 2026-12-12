@@ -66,12 +66,34 @@ export type ActiveSession = NonNullable<
   Awaited<ReturnType<typeof getActiveSession>>
 >;
 
-export const requireActiveUser = async (): Promise<ActiveSession> => {
+export const requireActiveUser = async (options?: {
+  allowPendingPasswordReset?: boolean;
+}): Promise<ActiveSession> => {
   const session = await getActiveSession();
   if (!session) {
     redirect("/");
   }
+  if (
+    session.user.mustChangePassword &&
+    !options?.allowPendingPasswordReset
+  ) {
+    redirect("/profile/security?forceReset=1");
+  }
   return session;
+};
+
+export const requireUnlockedAction = async () => {
+  const session = await getActiveSession();
+  if (!session?.user) {
+    return { authorized: false as const, error: "UNAUTHORIZED" as const };
+  }
+  if (session.user.mustChangePassword) {
+    return {
+      authorized: false as const,
+      error: "PASSWORD_CHANGE_REQUIRED" as const,
+    };
+  }
+  return { authorized: true as const, session };
 };
 
 export const requireAdminUser = async (): Promise<ActiveSession> => {
@@ -86,6 +108,12 @@ export const requireAdminAction = async () => {
   const session = await getActiveSession();
   if (!session) {
     return { authorized: false as const, error: "UNAUTHORIZED" as const };
+  }
+  if (session.user.mustChangePassword) {
+    return {
+      authorized: false as const,
+      error: "PASSWORD_CHANGE_REQUIRED" as const,
+    };
   }
   if (session.user.role !== "admin") {
     return { authorized: false as const, error: "FORBIDDEN" as const };

@@ -16,13 +16,16 @@ export const metadata = createMetadata({
 });
 
 const Privatelayout = async ({ children }: LayoutProps) => {
-  const session = await requireActiveUser();
+  const session = await requireActiveUser({
+    allowPendingPasswordReset: true,
+  });
 
   const requestHeaders = await headers();
   const pathname = requestHeaders.get("x-pathname") ?? "";
   if (
     session.user.mustChangePassword &&
-    !pathname.startsWith("/profile")
+    pathname &&
+    !pathname.startsWith("/profile/security")
   ) {
     redirect("/profile/security?forceReset=1");
   }
@@ -40,10 +43,10 @@ const Privatelayout = async ({ children }: LayoutProps) => {
           className="bg-primary text-primary-foreground focus-visible:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg focus:outline-none">
           Skip to main content
         </a>
-        <AppSidebar />
+        <AppSidebar forcePasswordReset={session.user.mustChangePassword} />
         <SidebarInset className="isolate">
           <AmbientBackground />
-          <PrivateHeader />
+          <PrivateHeader forcePasswordReset={session.user.mustChangePassword} />
           <main
             id="main-content"
             className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">

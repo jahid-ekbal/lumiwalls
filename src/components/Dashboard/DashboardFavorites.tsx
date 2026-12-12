@@ -9,6 +9,7 @@ import {
 } from "@/components/shadcnui/card";
 import { getActiveSession } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { toImagePath } from "@/lib/imageUrl";
 import { ArrowRightIcon, HeartIcon } from "lucide-react";
 import type { Route } from "next";
@@ -25,7 +26,7 @@ const DashboardFavorites = async () => {
   const favorites = await prisma.favorite.findMany({
     where: {
       userId: session.user.id,
-      wallpaper: { isApproved: true, isPublic: true },
+      wallpaper: publicWallpaperWhere(),
     },
     orderBy: { createdAt: "desc" },
     take: 6,

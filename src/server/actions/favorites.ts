@@ -2,17 +2,29 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@generated/prisma/client";
-import { getActiveSession } from "@/lib/auth/session";
+import { requireUnlockedAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
-import { browseDownloadSchema } from "@/lib/zodSchema";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
+import { consumeRateLimit } from "@/lib/security/rateLimit";
+import { wallpaperIdSchema } from "@/lib/zodSchema";
 
 export async function toggleFavorite(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" as const };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
+  }
+  const { session } = authCheck;
+
+  const rateCheck = await consumeRateLimit({
+    key: `favorite:${session.user.id}`,
+    limit: 120,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rateCheck.allowed) {
+    return { success: false as const, error: "RATE_LIMITED" as const };
   }
 
-  const parsed = browseDownloadSchema.safeParse(input);
+  const parsed = wallpaperIdSchema.safeParse(input);
   if (!parsed.success) {
     return {
       success: false as const,
@@ -24,8 +36,7 @@ export async function toggleFavorite(input: unknown) {
   const wallpaper = await prisma.wallpaper.findFirst({
     where: {
       id: parsed.data.wallpaperId,
-      isApproved: true,
-      isPublic: true,
+      ...publicWallpaperWhere(),
     },
     select: { id: true },
   });

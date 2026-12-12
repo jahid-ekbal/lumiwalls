@@ -38,7 +38,7 @@ export function useDownloadWallpaper({
         const anchor = document.createElement("a");
         anchor.href = downloadHref;
         anchor.download = filenameBase;
-        anchor.rel = "noreferrer";
+        anchor.rel = "noopener noreferrer";
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();

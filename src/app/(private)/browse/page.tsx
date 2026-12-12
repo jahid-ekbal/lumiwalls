@@ -20,6 +20,7 @@ import {
   hexesForBuckets,
 } from "@/lib/colorBuckets";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { createMetadata } from "@/lib/metadata";
 import { browseSearchParamsSchema } from "@/lib/zodSchema";
 import { Prisma } from "@generated/prisma/client";
@@ -120,6 +121,7 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
   const featuredOnly = params.featured === "featured";
   const followingOnly = params.feed === "following";
   const now = new Date();
+  const visibleWallpaperWhere = publicWallpaperWhere(now);
 
   const [
     categories,
@@ -139,20 +141,14 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
     }),
     prisma.wallpaper.groupBy({
       by: ["categoryId"],
-      where: {
-        isApproved: true,
-        isPublic: true,
-      },
+      where: visibleWallpaperWhere,
       _count: { _all: true },
     }),
     prisma.tag.findMany({
       where: {
         wallpapers: {
           some: {
-            wallpaper: {
-              isApproved: true,
-              isPublic: true,
-            },
+            wallpaper: visibleWallpaperWhere,
           },
         },
       },
@@ -170,10 +166,7 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
           select: {
             wallpapers: {
               where: {
-                wallpaper: {
-                  isApproved: true,
-                  isPublic: true,
-                },
+                wallpaper: visibleWallpaperWhere,
               },
             },
           },
@@ -181,7 +174,7 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
       },
     }),
     prisma.$queryRaw<{ color: string | null }[]>(
-      Prisma.sql`SELECT DISTINCT unnest("dominantColors") AS color FROM "wallpaper" WHERE "isApproved" = true AND "isPublic" = true AND "dominantColors" IS NOT NULL AND array_length("dominantColors", 1) > 0`,
+      Prisma.sql`SELECT DISTINCT unnest(w."dominantColors") AS color FROM "wallpaper" w INNER JOIN "user" u ON u."id" = w."uploaderId" WHERE w."isApproved" = true AND w."isPublic" = true AND w."hiddenByAdmin" = false AND (u."banned" IS NOT TRUE OR (u."banExpires" IS NOT NULL AND u."banExpires" <= NOW())) AND w."dominantColors" IS NOT NULL AND array_length(w."dominantColors", 1) > 0`,
     ),
     followingOnly ?
       prisma.follow.findMany({
@@ -238,11 +231,6 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
     (index) => !availableBuckets.has(index),
   );
 
-  const orientationCondition =
-    orientation === "landscape" ? `"width" > "height"`
-    : orientation === "portrait" ? `"height" > "width"`
-    : `"width" = "height"`;
-
   const hasFilters =
     query !== "" ||
     categorySlug !== "all" ||
@@ -252,64 +240,59 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
     followingOnly ||
     colorIndexes.length > 0;
 
-  const [scheduledHeroRows, curatedCollections, orientationIdRows] =
-    await Promise.all([
-      hasFilters ?
-        Promise.resolve([] as WallpaperWithMeta[])
-      : prisma.featuredPlacement
-          .findMany({
-            where: {
-              active: true,
-              startAt: { lte: now },
-              OR: [{ endAt: null }, { endAt: { gte: now } }],
-              wallpaper: { isApproved: true, isPublic: true },
-            },
-            orderBy: [{ priority: "asc" }, { createdAt: "desc" }],
-            take: 10,
-            include: {
-              wallpaper: { include: wallpaperInclude },
-            },
-          })
-          .then((placements) => {
-            const seen = new Set<string>();
-            const unique: WallpaperWithMeta[] = [];
-            for (const placement of placements) {
-              if (!seen.has(placement.wallpaper.id)) {
-                seen.add(placement.wallpaper.id);
-                unique.push(placement.wallpaper);
-              }
-              if (unique.length >= 5) break;
-            }
-            return unique;
-          }),
-      hasFilters ?
-        Promise.resolve([])
-      : prisma.collection.findMany({
-          where: { isCurated: true, active: true },
-          orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-          take: 4,
-          select: {
-            id: true,
-            title: true,
-            slug: true,
-            description: true,
-            coverUrl: true,
-            _count: { select: { items: true } },
+  const [scheduledHeroRows, curatedCollections] = await Promise.all([
+    hasFilters ?
+      Promise.resolve([] as WallpaperWithMeta[])
+    : prisma.featuredPlacement
+        .findMany({
+          where: {
+            active: true,
+            startAt: { lte: now },
+            OR: [{ endAt: null }, { endAt: { gte: now } }],
+            wallpaper: visibleWallpaperWhere,
           },
+          orderBy: [{ priority: "asc" }, { createdAt: "desc" }],
+          take: 10,
+          include: {
+            wallpaper: { include: wallpaperInclude },
+          },
+        })
+        .then((placements) => {
+          const seen = new Set<string>();
+          const unique: WallpaperWithMeta[] = [];
+          for (const placement of placements) {
+            if (!seen.has(placement.wallpaper.id)) {
+              seen.add(placement.wallpaper.id);
+              unique.push(placement.wallpaper);
+            }
+            if (unique.length >= 5) break;
+          }
+          return unique;
         }),
-      orientation === "any" ?
-        Promise.resolve([] as { id: string }[])
-      : prisma.$queryRaw<{ id: string }[]>(
-          Prisma.sql`SELECT "id" FROM "wallpaper" WHERE "isApproved" = true AND "isPublic" = true AND ${Prisma.raw(orientationCondition)} LIMIT 5000`,
-        ),
-    ]);
+    hasFilters ?
+      Promise.resolve([])
+    : prisma.collection.findMany({
+        where: { isCurated: true, active: true },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+        take: 4,
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          description: true,
+          coverUrl: true,
+          _count: {
+            select: { items: { where: { wallpaper: visibleWallpaperWhere } } },
+          },
+        },
+      }),
+  ]);
 
   const fallbackHeroRows =
     !hasFilters && scheduledHeroRows.length === 0 ?
       await prisma.wallpaper.findMany({
         where: {
-          isApproved: true,
-          isPublic: true,
+          ...visibleWallpaperWhere,
           OR: [{ featured: true }, { editorsPick: true }],
         },
         orderBy: { createdAt: "desc" },
@@ -320,15 +303,9 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
 
   const heroRows =
     scheduledHeroRows.length > 0 ? scheduledHeroRows : fallbackHeroRows;
-  const orientationIds = orientationIdRows.map((row) => row.id);
   const heroIds = heroRows.map((row) => row.id);
 
-  const clauses: Prisma.WallpaperWhereInput[] = [
-    {
-      isApproved: true,
-      isPublic: true,
-    },
-  ];
+  const clauses: Prisma.WallpaperWhereInput[] = [visibleWallpaperWhere];
   if (query !== "") {
     clauses.push({
       OR: [
@@ -353,8 +330,12 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
       tags: { some: { tag: { slug: { in: tagSlugs } } } },
     });
   }
-  if (orientation !== "any") {
-    clauses.push({ id: { in: orientationIds } });
+  if (orientation === "landscape") {
+    clauses.push({ aspectRatioValue: { gt: 1 } });
+  } else if (orientation === "portrait") {
+    clauses.push({ aspectRatioValue: { lt: 1 } });
+  } else if (orientation === "square") {
+    clauses.push({ aspectRatioValue: 1 });
   }
   if (featuredOnly) {
     clauses.push({
@@ -405,8 +386,7 @@ const BrowsePage = async ({ searchParams }: BrowsePageProps) => {
     : prisma.wallpaper.findFirst({
         where: {
           slug: previewSlug,
-          isApproved: true,
-          isPublic: true,
+          ...visibleWallpaperWhere,
         },
         include: wallpaperInclude,
       }),

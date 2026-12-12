@@ -144,6 +144,7 @@ const ModerationContent = async ({ params }: Props) => {
         id: item.id,
         status: item.status,
         reviewNotes: item.reviewNotes,
+        internalNotes: item.internalNotes,
         createdAt: item.createdAt.toISOString(),
         reviewedAt: item.reviewedAt?.toISOString() ?? null,
         reviewer:

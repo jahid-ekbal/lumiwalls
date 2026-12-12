@@ -8,7 +8,7 @@ type SecurityPageProps = {
 };
 
 const SecurityPage = async ({ searchParams }: SecurityPageProps) => {
-  const session = await requireActiveUser();
+  const session = await requireActiveUser({ allowPendingPasswordReset: true });
   const raw = await searchParams;
   const forceReset = raw.forceReset === "1" || session.user.mustChangePassword;
 

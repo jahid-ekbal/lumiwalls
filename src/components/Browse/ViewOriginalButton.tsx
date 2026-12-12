@@ -22,7 +22,7 @@ const ViewOriginalButton = ({
     <a
       href={toImagePath(originalUrl) ?? originalUrl}
       target="_blank"
-      rel="noreferrer"
+      rel="noopener noreferrer"
       onClick={(event) => event.stopPropagation()}
       className={cn(buttonVariants({ variant: "ghost", size }), className)}>
       <ExternalLinkIcon

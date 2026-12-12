@@ -1,16 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getActiveSession } from "@/lib/auth/session";
+import { requireUnlockedAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
-import { browseDownloadSchema } from "@/lib/zodSchema";
+import { browseDownloadSchema, wallpaperIdSchema } from "@/lib/zodSchema";
 
 export async function incrementDownloadCount(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" as const };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
+  const { session } = authCheck;
 
   const parsed = browseDownloadSchema.safeParse(input);
   if (!parsed.success) {
@@ -24,8 +26,7 @@ export async function incrementDownloadCount(input: unknown) {
   const existing = await prisma.wallpaper.findFirst({
     where: {
       id: parsed.data.wallpaperId,
-      isApproved: true,
-      isPublic: true,
+      ...publicWallpaperWhere(),
     },
     select: { id: true, downloadCount: true },
   });
@@ -70,12 +71,13 @@ export async function incrementDownloadCount(input: unknown) {
 }
 
 export async function trackWallpaperView(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
     return { success: false as const };
   }
+  const { session } = authCheck;
 
-  const parsed = browseDownloadSchema.safeParse(input);
+  const parsed = wallpaperIdSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false as const };
   }
@@ -83,8 +85,7 @@ export async function trackWallpaperView(input: unknown) {
   const existing = await prisma.wallpaper.findFirst({
     where: {
       id: parsed.data.wallpaperId,
-      isApproved: true,
-      isPublic: true,
+      ...publicWallpaperWhere(),
     },
     select: { id: true },
   });

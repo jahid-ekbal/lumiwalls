@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/shadcnui/select";
 import { Textarea } from "@/components/shadcnui/textarea";
+import { toImagePath } from "@/lib/imageUrl";
 import { slugify } from "@/lib/slugify";
 import type {
   CollectionCreateType,
@@ -305,7 +306,7 @@ const CollectionsClient = ({
                 {item.coverUrl ?
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={item.coverUrl}
+                    src={toImagePath(item.coverUrl) ?? item.coverUrl}
                     alt={item.title}
                     className="aspect-video w-full rounded-inset object-cover"
                     loading="lazy"
@@ -498,6 +499,7 @@ const CollectionsClient = ({
           </DialogHeader>
           <Button
             variant="destructive"
+            disabled={busyId !== null}
             onClick={() => void submitDelete()}>
             Delete collection
           </Button>

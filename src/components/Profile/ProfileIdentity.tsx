@@ -1,6 +1,8 @@
+import { ProfileNav } from "@/components/Profile/ProfileNav";
 import ProfileStudio from "@/components/Profile/ProfileStudio";
 import { getActiveSession } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { activeUserWhere, publicWallpaperWhere } from "@/lib/database/visibility";
 import { parseProfileDecorations } from "@/lib/profileDecorations";
 
 const ProfileIdentity = async () => {
@@ -8,6 +10,9 @@ const ProfileIdentity = async () => {
   if (!session?.user) {
     return null;
   }
+
+  const activeUsers = activeUserWhere();
+  const visibleWallpapers = publicWallpaperWhere();
 
   const [user, personalBoards] = await Promise.all([
     prisma.user.findUnique({
@@ -24,6 +29,7 @@ const ProfileIdentity = async () => {
         profileDecorations: true,
         createdAt: true,
         followers: {
+          where: { follower: activeUsers },
           orderBy: { createdAt: "desc" },
           take: 100,
           select: {
@@ -33,6 +39,7 @@ const ProfileIdentity = async () => {
           },
         },
         following: {
+          where: { following: activeUsers },
           orderBy: { createdAt: "desc" },
           take: 100,
           select: {
@@ -44,9 +51,9 @@ const ProfileIdentity = async () => {
         _count: {
           select: {
             wallpapers: true,
-            favorites: true,
-            followers: true,
-            following: true,
+            favorites: { where: { wallpaper: visibleWallpapers } },
+            followers: { where: { follower: activeUsers } },
+            following: { where: { following: activeUsers } },
           },
         },
       },
@@ -76,6 +83,7 @@ const ProfileIdentity = async () => {
     <ProfileStudio
       routeMode="profile"
       isOwner={true}
+      topBarSlot={<ProfileNav activeTab="identity" />}
       user={{
         id: user.id,
         name: user.name,

@@ -6,10 +6,13 @@ import {
   AlertTitle,
 } from "@/components/shadcnui/alert";
 import { buttonVariants } from "@/components/shadcnui/button";
+import { getActiveSession } from "@/lib/auth/session";
 import { createMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
 import { ArrowLeftIcon, KeyRoundIcon, UserPlusIcon } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +21,12 @@ export const metadata = createMetadata({
   description: "Get help recovering access to your Lumiwalls account",
 });
 
-const ForgotPasswordPage = () => {
+const ForgotPasswordPage = async () => {
+  const session = await getActiveSession();
+  if (session?.user) {
+    redirect((session.user.role === "admin" ? "/admin" : "/browse") as Route);
+  }
+
   return (
     <AuthShell
       title="Account Recovery"

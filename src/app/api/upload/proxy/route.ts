@@ -8,10 +8,68 @@ import { s3Client } from "@/lib/storage/b2Client";
 import {
   MIME_FOR_FORMAT,
   detectImageFormat,
+  formatForKeyExtension,
 } from "@/lib/storage/fileValidation";
 import { MAX_UPLOAD_SIZE, finalizeUploadSchema } from "@/lib/zodSchema";
 
 export const runtime = "nodejs";
+
+const MAX_MULTIPART_OVERHEAD = 1024 * 1024;
+const MAX_REQUEST_BYTES = MAX_UPLOAD_SIZE + MAX_MULTIPART_OVERHEAD;
+
+async function readFormDataWithCap(request: Request): Promise<
+  | { ok: true; form: FormData }
+  | { ok: false; status: number; error: "FILE_TOO_LARGE" | "VALIDATION_ERROR" }
+> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const parsedLength = Number(contentLengthHeader);
+    if (Number.isFinite(parsedLength) && parsedLength > MAX_REQUEST_BYTES) {
+      return { ok: false, status: 413, error: "FILE_TOO_LARGE" };
+    }
+  }
+
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!request.body) {
+    return { ok: false, status: 400, error: "VALIDATION_ERROR" };
+  }
+
+  let bytesRead = 0;
+  let overflowed = false;
+  const reader = request.body.getReader();
+  const cappedStream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) {
+        controller.close();
+        return;
+      }
+      bytesRead += value.byteLength;
+      if (bytesRead > MAX_REQUEST_BYTES) {
+        overflowed = true;
+        await reader.cancel().catch(() => {});
+        controller.error(new Error("FILE_TOO_LARGE"));
+        return;
+      }
+      controller.enqueue(value);
+    },
+    cancel() {
+      return reader.cancel();
+    },
+  });
+
+  try {
+    const form = await new Response(cappedStream, {
+      headers: { "content-type": contentType },
+    }).formData();
+    return { ok: true, form };
+  } catch {
+    if (overflowed) {
+      return { ok: false, status: 413, error: "FILE_TOO_LARGE" };
+    }
+    return { ok: false, status: 400, error: "VALIDATION_ERROR" };
+  }
+}
 
 export async function POST(request: Request) {
   const session = await getActiveSession();
@@ -40,15 +98,14 @@ export async function POST(request: Request) {
     );
   }
 
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
+  const formResult = await readFormDataWithCap(request);
+  if (!formResult.ok) {
     return NextResponse.json(
-      { success: false, error: "VALIDATION_ERROR" },
-      { status: 400 },
+      { success: false, error: formResult.error },
+      { status: formResult.status },
     );
   }
+  const { form } = formResult;
 
   const parsed = finalizeUploadSchema.safeParse({
     wallpaperId: form.get("wallpaperId"),
@@ -76,9 +133,22 @@ export async function POST(request: Request) {
   }
 
   const { wallpaperId, key } = parsed.data;
+  const expectedFormat = formatForKeyExtension(key);
+  if (!expectedFormat) {
+    return NextResponse.json(
+      { success: false, error: "KEY_MISMATCH" },
+      { status: 400 },
+    );
+  }
+
   const wallpaper = await prisma.wallpaper.findUnique({
     where: { id: wallpaperId },
-    select: { uploaderId: true, originalUrl: true, thumb400Url: true },
+    select: {
+      uploaderId: true,
+      originalUrl: true,
+      thumb400Url: true,
+      processingStartedAt: true,
+    },
   });
   if (!wallpaper) {
     return NextResponse.json(
@@ -92,7 +162,11 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
-  if (wallpaper.originalUrl !== key || wallpaper.thumb400Url !== null) {
+  if (
+    wallpaper.originalUrl !== key ||
+    wallpaper.thumb400Url !== null ||
+    wallpaper.processingStartedAt !== null
+  ) {
     return NextResponse.json(
       { success: false, error: "KEY_MISMATCH" },
       { status: 400 },
@@ -102,7 +176,7 @@ export async function POST(request: Request) {
   const arrayBuffer = await file.arrayBuffer();
   const bytes = new Uint8Array(arrayBuffer);
   const detected = detectImageFormat(bytes);
-  if (!detected) {
+  if (!detected || detected !== expectedFormat) {
     return NextResponse.json(
       { success: false, error: "UNSUPPORTED_FILE_TYPE" },
       { status: 400 },

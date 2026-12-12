@@ -1,6 +1,7 @@
 import StatCard from "@/components/UI/StatCard";
 import { getActiveSession } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import {
   ClockIcon,
   DownloadIcon,
@@ -41,7 +42,7 @@ const DashboardStats = async () => {
     prisma.favorite.count({
       where: {
         userId,
-        wallpaper: { isApproved: true, isPublic: true },
+        wallpaper: publicWallpaperWhere(),
       },
     }),
   ]);

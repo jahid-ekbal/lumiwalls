@@ -65,8 +65,8 @@ export const initiateUploadSchema = z.object({
 export type InitiateUploadType = z.infer<typeof initiateUploadSchema>;
 
 export const finalizeUploadSchema = z.object({
-  wallpaperId: z.string().min(1),
-  key: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
+  key: z.string().trim().min(1).max(300),
 });
 
 export type FinalizeUploadType = z.infer<typeof finalizeUploadSchema>;
@@ -89,7 +89,7 @@ export const uploadSearchParamsSchema = z.object({
 export type UploadSearchParamsType = z.infer<typeof uploadSearchParamsSchema>;
 
 export const updateWallpaperMetadataSchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
   title: z.string().trim().min(3).max(120),
   description: z.string().trim().max(500).optional(),
   categoryId: z.cuid(),
@@ -101,7 +101,7 @@ export type UpdateWallpaperMetadataType = z.infer<
 >;
 
 export const deleteOwnWallpaperSchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
 });
 
 export type DeleteOwnWallpaperType = z.infer<typeof deleteOwnWallpaperSchema>;
@@ -217,11 +217,23 @@ export const browseSearchParamsSchema = z.object({
 export type BrowseSearchParamsType = z.infer<typeof browseSearchParamsSchema>;
 
 export const browseDownloadSchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
   variant: z
     .enum(["400", "800", "1920", "original"])
     .optional()
     .default("original"),
+});
+
+export const wallpaperIdSchema = z.object({
+  wallpaperId: z.string().trim().min(1).max(128),
+});
+
+export type WallpaperIdType = z.infer<typeof wallpaperIdSchema>;
+
+export const searchQuerySchema = z.string().trim().max(100);
+
+export const entityIdSchema = z.object({
+  id: z.string().trim().min(1).max(128),
 });
 
 export type BrowseDownloadType = z.infer<typeof browseDownloadSchema>;
@@ -232,7 +244,7 @@ export const moderationDecisionSchema = z.enum(["APPROVED", "REJECTED"]);
 export type ModerationDecisionType = z.infer<typeof moderationDecisionSchema>;
 
 export const moderationReviewSchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
   decision: moderationDecisionSchema,
   reviewNotes: z.string().trim().max(2000).optional().default(""),
 });
@@ -240,7 +252,7 @@ export const moderationReviewSchema = z.object({
 export type ModerationReviewType = z.infer<typeof moderationReviewSchema>;
 
 export const bulkReviewSchema = z.object({
-  wallpaperIds: z.array(z.string().min(1)).min(1).max(50),
+  wallpaperIds: z.array(z.string().trim().min(1).max(128)).min(1).max(50),
   decision: moderationDecisionSchema,
   reviewNotes: z.string().trim().max(2000).optional().default(""),
 });
@@ -248,7 +260,7 @@ export const bulkReviewSchema = z.object({
 export type BulkReviewType = z.infer<typeof bulkReviewSchema>;
 
 export const banUserSchema = z.object({
-  userId: z.string().min(1),
+  userId: z.string().trim().min(1).max(128),
   banned: z.boolean(),
   banReason: z.string().trim().max(500).optional().default(""),
   banExpires: z.coerce.date().optional(),
@@ -267,7 +279,7 @@ export const reportReasonSchema = z.enum([
 export type ReportReasonType = z.infer<typeof reportReasonSchema>;
 
 export const reportResolveSchema = z.object({
-  reportId: z.string().min(1),
+  reportId: z.string().trim().min(1).max(128),
   decision: z.enum(["RESOLVED", "DISMISSED"]),
   hideWallpaper: z.boolean().optional().default(false),
 });
@@ -275,7 +287,7 @@ export const reportResolveSchema = z.object({
 export type ReportResolveType = z.infer<typeof reportResolveSchema>;
 
 export const hardDeleteWallpaperSchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
 });
 
 export type HardDeleteWallpaperType = z.infer<typeof hardDeleteWallpaperSchema>;
@@ -312,20 +324,20 @@ export const usersSearchParamsSchema = z.object({
 export type UsersSearchParamsType = z.infer<typeof usersSearchParamsSchema>;
 
 export const setRoleSchema = z.object({
-  userId: z.string().min(1),
+  userId: z.string().trim().min(1).max(128),
   role: z.enum(["admin", "user"]),
 });
 
 export type SetRoleType = z.infer<typeof setRoleSchema>;
 
 export const deleteUserSchema = z.object({
-  userId: z.string().min(1),
+  userId: z.string().trim().min(1).max(128),
 });
 
 export type DeleteUserType = z.infer<typeof deleteUserSchema>;
 
 export const wallpaperVisibilitySchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
   isPublic: z.boolean(),
 });
 
@@ -349,7 +361,7 @@ export const reportsSearchParamsSchema = z.object({
 export type ReportsSearchParamsType = z.infer<typeof reportsSearchParamsSchema>;
 
 export const createReportSchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
   reason: reportReasonSchema,
   details: z.string().trim().max(2000).optional().default(""),
 });
@@ -396,22 +408,22 @@ export const collectionUpdateSchema = collectionCreateSchema.extend({
 export type CollectionUpdateType = z.infer<typeof collectionUpdateSchema>;
 
 export const collectionItemSchema = z.object({
-  collectionId: z.string().min(1),
-  wallpaperId: z.string().min(1),
+  collectionId: z.string().trim().min(1).max(128),
+  wallpaperId: z.string().trim().min(1).max(128),
   note: z.string().trim().max(1000).optional().default(""),
 });
 
 export type CollectionItemType = z.infer<typeof collectionItemSchema>;
 
 export const collectionReorderSchema = z.object({
-  collectionId: z.string().min(1),
-  wallpaperIds: z.array(z.string().min(1)).min(1).max(100),
+  collectionId: z.string().trim().min(1).max(128),
+  wallpaperIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
 });
 
 export type CollectionReorderType = z.infer<typeof collectionReorderSchema>;
 
 export const wallpaperFlagsSchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
   featured: z.boolean(),
   editorsPick: z.boolean(),
 });
@@ -446,7 +458,7 @@ export type PlacementsSearchParamsType = z.infer<
 >;
 
 export const placementSchema = z.object({
-  wallpaperId: z.string().min(1),
+  wallpaperId: z.string().trim().min(1).max(128),
   placement: z.enum(["HERO", "TRENDING", "SEASONAL"]),
   startAt: z.coerce.date(),
   endAt: z.coerce.date().optional(),
@@ -479,7 +491,7 @@ export const settingsParamsSchema = z.object({
 export type SettingsParamsType = z.infer<typeof settingsParamsSchema>;
 
 export const profileParamsSchema = z.object({
-  tab: z.enum(["identity", "security"]).optional().default("identity"),
+  tab: z.enum(["identity", "favorites", "security"]).optional().default("identity"),
 });
 
 export type ProfileParamsType = z.infer<typeof profileParamsSchema>;
@@ -510,6 +522,7 @@ export const followSchema = z.object({
   handle: z
     .string()
     .trim()
+    .toLowerCase()
     .min(1, { error: "That profile could not be found" })
     .max(60, { error: "That profile could not be found" }),
 });
@@ -536,7 +549,7 @@ export const profilePasswordSchema = z
 export type ProfilePasswordType = z.infer<typeof profilePasswordSchema>;
 
 // ── Personal Boards & Curated Collections ────────────
-const RESERVED_HANDLES = new Set([
+export const RESERVED_HANDLES = new Set([
   "admin",
   "api",
   "browse",
@@ -580,8 +593,8 @@ export const personalBoardUpdateSchema = personalBoardCreateSchema.extend({
 export type PersonalBoardUpdateType = z.infer<typeof personalBoardUpdateSchema>;
 
 export const boardToggleItemSchema = z.object({
-  collectionId: z.string().min(1),
-  wallpaperId: z.string().min(1),
+  collectionId: z.string().trim().min(1).max(128),
+  wallpaperId: z.string().trim().min(1).max(128),
 });
 
 export type BoardToggleItemType = z.infer<typeof boardToggleItemSchema>;
@@ -612,7 +625,10 @@ export const clearProfileImageSchema = z.object({
 export type ClearProfileImageType = z.infer<typeof clearProfileImageSchema>;
 
 export const deleteOwnAccountSchema = z.object({
-  password: z.string().min(1, { error: "Enter your password to confirm" }),
+  password: z
+    .string()
+    .min(1, { error: "Enter your password to confirm" })
+    .max(128, { error: "Password must not exceed 128 characters" }),
   confirmation: z
     .string()
     .trim()
@@ -624,7 +640,7 @@ export const deleteOwnAccountSchema = z.object({
 export type DeleteOwnAccountType = z.infer<typeof deleteOwnAccountSchema>;
 
 export const adminResetPasswordSchema = z.object({
-  userId: z.string().min(1),
+  userId: z.string().trim().min(1).max(128),
 });
 
 export type AdminResetPasswordType = z.infer<typeof adminResetPasswordSchema>;

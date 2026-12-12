@@ -41,26 +41,6 @@ export const buildKeyForFormat = (
   };
 };
 
-export const buildKey = (
-  userId: string,
-  fileName: string,
-): {
-  original: string;
-  thumb400: string;
-  thumb800: string;
-  thumb1920: string;
-} => {
-  const uuid = crypto.randomUUID();
-  const base = `wallpapers/${userId}`;
-
-  return {
-    original: `${base}/${uuid}-${sanitizeFileName(fileName)}`,
-    thumb400: `${base}/thumb-400-${uuid}.webp`,
-    thumb800: `${base}/thumb-800-${uuid}.webp`,
-    thumb1920: `${base}/thumb-1920-${uuid}.webp`,
-  };
-};
-
 export const uploadToS3 = async (
   key: string,
   body: Buffer | Uint8Array | Blob,
@@ -99,7 +79,7 @@ export const extractS3Key = (url: string | null): string | null => {
   return queryStart === -1 ? raw : raw.slice(0, queryStart);
 };
 
-export const deleteFromS3 = async (key: string): Promise<void> => {
+export const deleteFromS3 = async (key: string): Promise<boolean> => {
   try {
     await s3Client.send(
       new DeleteObjectCommand({
@@ -107,11 +87,17 @@ export const deleteFromS3 = async (key: string): Promise<void> => {
         Key: key,
       }),
     );
-  } catch {
-    return;
+    return true;
+  } catch (error) {
+    console.error("Failed to delete S3 object", {
+      key,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return false;
   }
 };
 
 export const deleteManyFromS3 = async (keys: string[]): Promise<void> => {
-  await Promise.all(keys.map((key) => deleteFromS3(key)));
+  const uniqueKeys = [...new Set(keys.filter(Boolean))];
+  await Promise.all(uniqueKeys.map((key) => deleteFromS3(key)));
 };

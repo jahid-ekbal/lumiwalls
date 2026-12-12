@@ -30,6 +30,15 @@ export function formatForMimeType(mimeType: string): AllowedRasterFormat | null 
   }
 }
 
+export function formatForKeyExtension(key: string): AllowedRasterFormat | null {
+  const lower = key.toLowerCase();
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "jpeg";
+  if (lower.endsWith(".png")) return "png";
+  if (lower.endsWith(".webp")) return "webp";
+  if (lower.endsWith(".avif")) return "avif";
+  return null;
+}
+
 /**
  * Inspect leading file magic bytes to identify safe raster formats.
  * Explicitly rejects SVG, HTML, scripts, XML, PDF, and GIF polyglots.
@@ -74,18 +83,40 @@ export function detectImageFormat(
     return "webp";
   }
 
-  // AVIF: ISO BMFF box ("ftyp") with major or compatible brand "avif" or "avis"
+  // AVIF: ISO BMFF box ("ftyp") with 4-byte aligned major or compatible brand "avif" or "avis"
   if (
     input[4] === 0x66 &&
     input[5] === 0x74 &&
     input[6] === 0x79 &&
     input[7] === 0x70
   ) {
-    const headerSlice = Buffer.from(
-      input.subarray(8, Math.min(input.byteLength, 64)),
-    ).toString("ascii");
-    if (headerSlice.includes("avif") || headerSlice.includes("avis")) {
+    const rawSize =
+      ((input[0]! << 24) |
+        (input[1]! << 16) |
+        (input[2]! << 8) |
+        input[3]!) >>>
+      0;
+    const boxEnd = Math.min(
+      input.byteLength,
+      rawSize >= 16 ? rawSize : input.byteLength,
+      128,
+    );
+    const readBrand = (offset: number): string =>
+      String.fromCharCode(
+        input[offset]!,
+        input[offset + 1]!,
+        input[offset + 2]!,
+        input[offset + 3]!,
+      );
+    const majorBrand = readBrand(8);
+    if (majorBrand === "avif" || majorBrand === "avis") {
       return "avif";
+    }
+    for (let offset = 16; offset + 4 <= boxEnd; offset += 4) {
+      const compat = readBrand(offset);
+      if (compat === "avif" || compat === "avis") {
+        return "avif";
+      }
     }
   }
 

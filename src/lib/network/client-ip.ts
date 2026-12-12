@@ -1,12 +1,9 @@
+import { isIP } from "node:net";
 import { headers } from "next/headers";
 import { serverEnv } from "@/lib/env/serverEnv";
 
 /**
- * Normalize an IP address string for storage and display.
- *
- * - Strips IPv4-mapped IPv6 prefix (`::ffff:203.0.113.5` -> `203.0.113.5`)
- * - Collapses loopback (`::1` -> `127.0.0.1`) with a "(Localhost)" suffix
- * - Never returns the all-zeros IPv6 (`0000:0000:...`)
+ * Normalize a single IP token for storage and display.
  */
 export function normalizeIp(raw: string | null | undefined): string | null {
   if (!raw) {
@@ -15,85 +12,160 @@ export function normalizeIp(raw: string | null | undefined): string | null {
 
   let ip = raw.trim();
 
-  // Reject the all-zeros IPv6 address that Better Auth emits on localhost
-  // when no real IP can be determined.
   if (ip === "0000:0000:0000:0000:0000:0000:0000:0000" || ip === "::") {
     return null;
   }
 
-  // Normalize IPv4-mapped IPv6: ::ffff:203.0.113.5 -> 203.0.113.5
+  // Strip IPv4-mapped IPv6 prefix: ::ffff:203.0.113.5 -> 203.0.113.5
   if (ip.startsWith("::ffff:")) {
     ip = ip.slice("::ffff:".length);
   }
 
-  // Normalize IPv6 loopback to IPv4 loopback for consistent display/storage.
+  // Strip optional port suffix on IPv4: 203.0.113.5:54321 -> 203.0.113.5
+  if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(ip)) {
+    ip = ip.slice(0, ip.lastIndexOf(":"));
+  }
+
   if (ip === "::1") {
     return "127.0.0.1 (Localhost)";
+  }
+
+  if (isIP(ip) === 0) {
+    return null;
   }
 
   return ip.slice(0, 64);
 }
 
+function stripLocalhostLabel(ip: string): string {
+  return ip === "127.0.0.1 (Localhost)" ? "127.0.0.1" : ip;
+}
+
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  let value = 0;
+  for (const part of parts) {
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+    value = ((value << 8) | n) >>> 0;
+  }
+  return value;
+}
+
+function matchesCidrOrIp(candidateIp: string, rule: string): boolean {
+  const ip = stripLocalhostLabel(candidateIp);
+  const trimmedRule = rule.trim();
+  if (!trimmedRule) return false;
+
+  const slashIdx = trimmedRule.indexOf("/");
+  if (slashIdx === -1) {
+    return ip === trimmedRule;
+  }
+
+  const network = trimmedRule.slice(0, slashIdx).trim();
+  const prefix = Number(trimmedRule.slice(slashIdx + 1).trim());
+  const ipV4 = ipv4ToInt(ip);
+  const netV4 = ipv4ToInt(network);
+  if (
+    ipV4 !== null &&
+    netV4 !== null &&
+    Number.isInteger(prefix) &&
+    prefix >= 0 &&
+    prefix <= 32
+  ) {
+    if (prefix === 0) return true;
+    const mask = (~0 << (32 - prefix)) >>> 0;
+    return (ipV4 & mask) === (netV4 & mask);
+  }
+
+  return false;
+}
+
+function getTrustedProxies(): string[] {
+  return (serverEnv.TRUSTED_PROXIES ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+function extractIpFromForwardedFor(
+  forwarded: string,
+  trustedProxies: string[],
+): string | null {
+  const hops = forwarded
+    .split(",")
+    .map((part) => normalizeIp(part))
+    .filter((part): part is string => Boolean(part));
+  if (hops.length === 0) {
+    return null;
+  }
+
+  // Walk right-to-left stripping configured trusted reverse proxies.
+  if (trustedProxies.length > 0) {
+    for (let i = hops.length - 1; i >= 0; i -= 1) {
+      const hop = hops[i]!;
+      const isTrustedProxy = trustedProxies.some((rule) =>
+        matchesCidrOrIp(hop, rule),
+      );
+      if (!isTrustedProxy) {
+        return hop;
+      }
+    }
+    return null;
+  }
+
+  // Without explicit TRUSTED_PROXIES, the rightmost hop is the peer closest
+  // to the proxy edge (not forged client-supplied left entries).
+  return hops[hops.length - 1] ?? null;
+}
+
 /**
  * Resolve the real client IP from incoming request headers.
  *
- * Anti-spoofing: only the header named by `TRUSTED_PROXY_HEADER` is ever
- * read. When that env var is unset, Better Auth's default
- * `x-forwarded-for` is used. Arbitrary client-injected headers are ignored.
- *
- * In local development (loopback IP), optionally resolves the machine's real
- * public IPv4/IPv6 from a public IP endpoint so developers can verify real
- * IP display during local testing.
+ * Uses `TRUSTED_PROXY_HEADER` when configured (for example `"true-client-ip"`
+ * on Render or `"cf-connecting-ip"` behind Cloudflare), or walks
+ * `x-forwarded-for` right-to-left skipping `TRUSTED_PROXIES`. Returns `null`
+ * in production when no verifiable IP header is present.
  */
 export async function getClientIp(): Promise<string | null> {
   const hdrs = await headers();
-  const configuredHeader = serverEnv.TRUSTED_PROXY_HEADER;
+  const configuredHeader = serverEnv.TRUSTED_PROXY_HEADER?.trim().toLowerCase();
+  const trustedProxies = getTrustedProxies();
 
-  let raw: string | null = null;
+  let ip: string | null = null;
 
   if (configuredHeader) {
-    // Production behind a proxy/CDN: read ONLY the configured trusted header.
-    raw = hdrs.get(configuredHeader) ?? null;
+    const raw = hdrs.get(configuredHeader);
+    if (raw) {
+      ip =
+        configuredHeader === "x-forwarded-for" ?
+          extractIpFromForwardedFor(raw, trustedProxies)
+        : normalizeIp(raw);
+    }
   } else {
-    // No trusted proxy configured: fall back to x-forwarded-for (first hop),
-    // then x-real-ip. These are only safe when the app is not directly
-    // exposed to untrusted clients.
-    const forwarded = hdrs.get("x-forwarded-for");
-    if (forwarded) {
-      raw = forwarded.split(",")[0]?.trim() ?? null;
-    }
-    if (!raw) {
-      raw = hdrs.get("x-real-ip") ?? null;
-    }
-  }
-
-  let ip = normalizeIp(raw);
-
-  // Local development: loopback IPs are normal. Optionally resolve the real
-  // public IP so the developer can verify non-localhost display locally.
-  if (
-    !ip &&
-    process.env.NODE_ENV === "development" &&
-    serverEnv.IP_LOOKUP_API_KEY
-  ) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3000);
-      const res = await fetch("https://api64.ipify.org?format=json", {
-        signal: controller.signal,
-        headers: { Authorization: `Bearer ${serverEnv.IP_LOOKUP_API_KEY}` },
-      });
-      clearTimeout(timeout);
-      if (res.ok) {
-        const body = (await res.json()) as { ip?: string };
-        if (body.ip) {
-          ip = normalizeIp(body.ip);
-        }
+    const edgeIp = hdrs.get("true-client-ip") ?? hdrs.get("cf-connecting-ip");
+    if (edgeIp) {
+      ip = normalizeIp(edgeIp);
+    } else if (trustedProxies.length > 0) {
+      const forwarded = hdrs.get("x-forwarded-for");
+      if (forwarded) {
+        ip = extractIpFromForwardedFor(forwarded, trustedProxies);
       }
-    } catch {
-      // Ignore lookup failures; fall back to localhost below.
+    } else if (process.env.NODE_ENV !== "production") {
+      const forwarded = hdrs.get("x-forwarded-for");
+      if (forwarded) {
+        ip = extractIpFromForwardedFor(forwarded, []);
+      }
+      if (!ip) {
+        ip = normalizeIp(hdrs.get("x-real-ip"));
+      }
     }
   }
 
-  return ip ?? "127.0.0.1 (Localhost)";
+  if (ip) {
+    return ip;
+  }
+
+  return process.env.NODE_ENV === "development" ? "127.0.0.1 (Localhost)" : null;
 }

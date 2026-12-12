@@ -1,7 +1,8 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
-import { getActiveSession } from "@/lib/auth/session";
+import { getActiveSession, isBanActive } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
 import { serverEnv } from "@/lib/env/serverEnv";
+import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { s3Client } from "@/lib/storage/b2Client";
 import { SAFE_SERVE_MIME_ALLOWLIST } from "@/lib/storage/fileValidation";
 
@@ -42,42 +43,88 @@ export async function GET(
     return new Response("Unauthorized", { status: 401 });
   }
 
+  const rateCheck = await consumeRateLimit({
+    key: `img:${session.user.id}`,
+    limit: 600,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rateCheck.allowed) {
+    return new Response("Too many requests", { status: 429 });
+  }
+
   const { key: segments } = await params;
   const key = segments.join("/");
   if (!isServeKey(key)) {
     return new Response("Not found", { status: 404 });
   }
 
+  if (
+    session.user.mustChangePassword &&
+    !key.startsWith(`avatars/${session.user.id}/`)
+  ) {
+    return new Response("Forbidden", { status: 403 });
+  }
+
   let isPrivateOrUnapproved = false;
+  const isAdmin = session.user.role === "admin";
 
   if (key.startsWith("wallpapers/")) {
+    const suffix = `/${key}`;
     const wallpaper = await prisma.wallpaper.findFirst({
       where: {
         OR: [
-          { originalUrl: { endsWith: key } },
           { originalUrl: key },
-          { thumb400Url: { endsWith: key } },
-          { thumb800Url: { endsWith: key } },
-          { thumb1920Url: { endsWith: key } },
+          { originalUrl: { endsWith: suffix } },
+          { thumb400Url: { endsWith: suffix } },
+          { thumb800Url: { endsWith: suffix } },
+          { thumb1920Url: { endsWith: suffix } },
         ],
       },
       select: {
         isApproved: true,
         isPublic: true,
+        hiddenByAdmin: true,
+        thumb400Url: true,
         uploaderId: true,
+        uploader: { select: { banned: true, banExpires: true } },
       },
     });
     if (!wallpaper) {
       return new Response("Not found", { status: 404 });
     }
+    if (!wallpaper.thumb400Url && !isAdmin) {
+      return new Response("Not found", { status: 404 });
+    }
 
-    if (!(wallpaper.isApproved && wallpaper.isPublic)) {
+    const uploaderBanned = isBanActive(wallpaper.uploader);
+    const isOwner = session.user.id === wallpaper.uploaderId;
+
+    if (uploaderBanned && !isAdmin) {
+      return new Response("Forbidden", { status: 403 });
+    }
+
+    if (
+      !(wallpaper.isApproved && wallpaper.isPublic && !wallpaper.hiddenByAdmin)
+    ) {
       isPrivateOrUnapproved = true;
-      const isOwner = session.user.id === wallpaper.uploaderId;
-      const isAdmin = session.user.role === "admin";
       if (!isOwner && !isAdmin) {
         return new Response("Forbidden", { status: 403 });
       }
+    }
+  } else {
+    const ownerId = segments[1];
+    if (!ownerId) {
+      return new Response("Not found", { status: 404 });
+    }
+    const owner = await prisma.user.findUnique({
+      where: { id: ownerId },
+      select: { banned: true, banExpires: true },
+    });
+    if (!owner) {
+      return new Response("Not found", { status: 404 });
+    }
+    if (isBanActive(owner) && !isAdmin) {
+      return new Response("Forbidden", { status: 403 });
     }
   }
 
@@ -134,7 +181,19 @@ export async function GET(
       status: 200,
       headers: responseHeaders,
     });
-  } catch {
-    return new Response("Not found", { status: 404 });
+  } catch (error) {
+    const statusCode = (
+      error as { $metadata?: { httpStatusCode?: number }; name?: string }
+    )?.$metadata?.httpStatusCode;
+    const errorName = (error as { name?: string })?.name;
+    if (statusCode === 404 || errorName === "NoSuchKey") {
+      return new Response("Not found", { status: 404 });
+    }
+    console.error("Image storage fetch failed", {
+      key,
+      statusCode,
+      errorName,
+    });
+    return new Response("Storage error", { status: 502 });
   }
 }

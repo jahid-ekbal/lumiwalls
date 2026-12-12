@@ -1,15 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@generated/prisma/client";
 import { requireAdminAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { recordAdminAuditLog } from "@/lib/security/auditLog";
 import { placementSchema, placementUpdateSchema } from "@/lib/zodSchema";
 
 const flagForPlacement = (placement: string): "featured" | "editorsPick" =>
   placement === "TRENDING" ? "editorsPick" : "featured";
 
-const placementsOfKind = (kind: "featured" | "editorsPick"): string[] =>
+const placementsOfKind = (kind: "featured" | "editorsPick"): ("HERO" | "TRENDING" | "SEASONAL")[] =>
   kind === "featured" ? ["HERO", "SEASONAL"] : ["TRENDING"];
 
 function revalidateFeatured() {
@@ -20,14 +22,25 @@ function revalidateFeatured() {
   revalidatePath("/browse");
 }
 
-function isPlacementCurrentlyLive(
-  active: boolean,
-  startAt: Date,
-  endAt: Date | null,
-): boolean {
-  if (!active) return false;
-  const now = Date.now();
-  return startAt.getTime() <= now && (!endAt || endAt.getTime() >= now);
+async function reconcilePlacementFlag(
+  tx: Prisma.TransactionClient,
+  wallpaperId: string,
+  kind: "featured" | "editorsPick",
+  now: Date,
+) {
+  const remaining = await tx.featuredPlacement.count({
+    where: {
+      wallpaperId,
+      active: true,
+      startAt: { lte: now },
+      placement: { in: placementsOfKind(kind) },
+      OR: [{ endAt: null }, { endAt: { gte: now } }],
+    },
+  });
+  await tx.wallpaper.update({
+    where: { id: wallpaperId },
+    data: { [kind]: remaining > 0 },
+  });
 }
 
 export async function createPlacement(input: unknown) {
@@ -48,44 +61,42 @@ export async function createPlacement(input: unknown) {
   if (parsed.data.endAt && parsed.data.endAt <= parsed.data.startAt) {
     return { success: false as const, error: "INVALID_RANGE" as const };
   }
+  const activeVisibility = publicWallpaperWhere();
   const eligible =
-    (await prisma.wallpaper.findUnique({
-      where: { id: parsed.data.wallpaperId },
-      select: { id: true, title: true, isApproved: true, isPublic: true },
+    (await prisma.wallpaper.findFirst({
+      where: { id: parsed.data.wallpaperId, ...activeVisibility },
+      select: { id: true, title: true },
     })) ??
-    (await prisma.wallpaper.findUnique({
-      where: { slug: parsed.data.wallpaperId },
-      select: { id: true, title: true, isApproved: true, isPublic: true },
+    (await prisma.wallpaper.findFirst({
+      where: { slug: parsed.data.wallpaperId, ...activeVisibility },
+      select: { id: true, title: true },
     }));
-  if (!eligible || !eligible.isApproved || !eligible.isPublic) {
+  if (!eligible) {
     return { success: false as const, error: "NOT_AVAILABLE" as const };
   }
 
-  const placement = await prisma.featuredPlacement.create({
-    data: {
-      wallpaperId: eligible.id,
-      placement: parsed.data.placement,
-      startAt: parsed.data.startAt,
-      endAt: parsed.data.endAt ?? null,
-      priority: parsed.data.priority ?? 0,
-      active: parsed.data.active ?? true,
-      curatorId: authCheck.session.user.id,
-    },
-    select: { id: true },
-  });
-
-  if (
-    isPlacementCurrentlyLive(
-      parsed.data.active ?? true,
-      parsed.data.startAt,
-      parsed.data.endAt ?? null,
-    )
-  ) {
-    await prisma.wallpaper.update({
-      where: { id: eligible.id },
-      data: { [flagForPlacement(parsed.data.placement)]: true },
+  const now = new Date();
+  const placement = await prisma.$transaction(async (tx) => {
+    const created = await tx.featuredPlacement.create({
+      data: {
+        wallpaperId: eligible.id,
+        placement: parsed.data.placement,
+        startAt: parsed.data.startAt,
+        endAt: parsed.data.endAt ?? null,
+        priority: parsed.data.priority ?? 0,
+        active: parsed.data.active ?? true,
+        curatorId: authCheck.session.user.id,
+      },
+      select: { id: true },
     });
-  }
+    await reconcilePlacementFlag(
+      tx,
+      eligible.id,
+      flagForPlacement(parsed.data.placement),
+      now,
+    );
+    return created;
+  });
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,
@@ -117,51 +128,49 @@ export async function updatePlacement(input: unknown) {
   if (parsed.data.endAt && parsed.data.endAt <= parsed.data.startAt) {
     return { success: false as const, error: "INVALID_RANGE" as const };
   }
+  const activeVisibility = publicWallpaperWhere();
   const eligible =
-    (await prisma.wallpaper.findUnique({
-      where: { id: parsed.data.wallpaperId },
-      select: { id: true, title: true, isApproved: true, isPublic: true },
+    (await prisma.wallpaper.findFirst({
+      where: { id: parsed.data.wallpaperId, ...activeVisibility },
+      select: { id: true, title: true },
     })) ??
-    (await prisma.wallpaper.findUnique({
-      where: { slug: parsed.data.wallpaperId },
-      select: { id: true, title: true, isApproved: true, isPublic: true },
+    (await prisma.wallpaper.findFirst({
+      where: { slug: parsed.data.wallpaperId, ...activeVisibility },
+      select: { id: true, title: true },
     }));
-  if (!eligible || !eligible.isApproved || !eligible.isPublic) {
+  if (!eligible) {
     return { success: false as const, error: "NOT_AVAILABLE" as const };
   }
 
   const existing = await prisma.featuredPlacement.findUnique({
     where: { id: parsed.data.id },
-    select: { id: true },
+    select: { id: true, wallpaperId: true, placement: true },
   });
   if (!existing) {
     return { success: false as const, error: "NOT_FOUND" as const };
   }
 
-  await prisma.featuredPlacement.update({
-    where: { id: parsed.data.id },
-    data: {
-      wallpaperId: eligible.id,
-      placement: parsed.data.placement,
-      startAt: parsed.data.startAt,
-      endAt: parsed.data.endAt ?? null,
-      priority: parsed.data.priority ?? 0,
-      active: parsed.data.active ?? true,
-    },
-  });
+  const now = new Date();
+  const oldKind = flagForPlacement(existing.placement);
+  const newKind = flagForPlacement(parsed.data.placement);
 
-  if (
-    isPlacementCurrentlyLive(
-      parsed.data.active ?? true,
-      parsed.data.startAt,
-      parsed.data.endAt ?? null,
-    )
-  ) {
-    await prisma.wallpaper.update({
-      where: { id: eligible.id },
-      data: { [flagForPlacement(parsed.data.placement)]: true },
+  await prisma.$transaction(async (tx) => {
+    await tx.featuredPlacement.update({
+      where: { id: parsed.data.id },
+      data: {
+        wallpaperId: eligible.id,
+        placement: parsed.data.placement,
+        startAt: parsed.data.startAt,
+        endAt: parsed.data.endAt ?? null,
+        priority: parsed.data.priority ?? 0,
+        active: parsed.data.active ?? true,
+      },
     });
-  }
+    await reconcilePlacementFlag(tx, existing.wallpaperId, oldKind, now);
+    if (existing.wallpaperId !== eligible.id || oldKind !== newKind) {
+      await reconcilePlacementFlag(tx, eligible.id, newKind, now);
+    }
+  });
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,
@@ -198,30 +207,19 @@ export async function expirePlacement(input: unknown) {
     return { success: false as const, error: "NOT_FOUND" as const };
   }
 
-  await prisma.featuredPlacement.update({
-    where: { id: existing.id },
-    data: { endAt: new Date(), active: false },
-  });
-
   const now = new Date();
-  const kind = flagForPlacement(existing.placement);
-  const remaining = await prisma.featuredPlacement.count({
-    where: {
-      wallpaperId: existing.wallpaperId,
-      active: true,
-      startAt: { lte: now },
-      placement: {
-        in: placementsOfKind(kind) as ("HERO" | "TRENDING" | "SEASONAL")[],
-      },
-      OR: [{ endAt: null }, { endAt: { gte: now } }],
-    },
-  });
-  if (remaining === 0) {
-    await prisma.wallpaper.update({
-      where: { id: existing.wallpaperId },
-      data: { [kind]: false },
+  await prisma.$transaction(async (tx) => {
+    await tx.featuredPlacement.update({
+      where: { id: existing.id },
+      data: { endAt: now, active: false },
     });
-  }
+    await reconcilePlacementFlag(
+      tx,
+      existing.wallpaperId,
+      flagForPlacement(existing.placement),
+      now,
+    );
+  });
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,
@@ -258,27 +256,16 @@ export async function deletePlacement(input: unknown) {
     return { success: false as const, error: "NOT_FOUND" as const };
   }
 
-  await prisma.featuredPlacement.delete({ where: { id: existing.id } });
-
   const now = new Date();
-  const kind = flagForPlacement(existing.placement);
-  const remaining = await prisma.featuredPlacement.count({
-    where: {
-      wallpaperId: existing.wallpaperId,
-      active: true,
-      startAt: { lte: now },
-      placement: {
-        in: placementsOfKind(kind) as ("HERO" | "TRENDING" | "SEASONAL")[],
-      },
-      OR: [{ endAt: null }, { endAt: { gte: now } }],
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.featuredPlacement.delete({ where: { id: existing.id } });
+    await reconcilePlacementFlag(
+      tx,
+      existing.wallpaperId,
+      flagForPlacement(existing.placement),
+      now,
+    );
   });
-  if (remaining === 0) {
-    await prisma.wallpaper.update({
-      where: { id: existing.wallpaperId },
-      data: { [kind]: false },
-    });
-  }
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,

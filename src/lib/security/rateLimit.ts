@@ -1,5 +1,14 @@
+import { createHash } from "node:crypto";
 import prisma from "@/lib/database/dbClient";
 import { getClientIp } from "@/lib/network/client-ip";
+
+function normalizeRateLimitKey(raw: string): string {
+  if (raw.length <= 160) {
+    return raw;
+  }
+  const digest = createHash("sha256").update(raw).digest("hex");
+  return `h:${digest}`;
+}
 
 export async function getRequestIp(): Promise<string | null> {
   try {
@@ -18,49 +27,31 @@ export async function consumeRateLimit({
   limit: number;
   windowMs: number;
 }): Promise<{ allowed: boolean; remaining: number; resetAt: Date }> {
+  const safeKey = normalizeRateLimitKey(key);
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeWindowMs = Math.max(1000, Math.floor(windowMs));
   const now = new Date();
-  const nextReset = new Date(now.getTime() + windowMs);
+  const nextReset = new Date(now.getTime() + safeWindowMs);
 
-  const result = await prisma.$transaction(async (tx) => {
-    const existing = await tx.rateLimit.findUnique({
-      where: { key },
-      select: { count: true, resetAt: true },
-    });
+  const rows = await prisma.$queryRaw<Array<{ count: number; resetAt: Date }>>`
+    INSERT INTO "rate_limit" ("key", "count", "resetAt")
+    VALUES (${safeKey}, 1, ${nextReset})
+    ON CONFLICT ("key") DO UPDATE
+    SET
+      "count" = CASE
+        WHEN "rate_limit"."resetAt" <= ${now} THEN 1
+        ELSE LEAST("rate_limit"."count" + 1, ${safeLimit + 1})
+      END,
+      "resetAt" = CASE
+        WHEN "rate_limit"."resetAt" <= ${now} THEN ${nextReset}
+        ELSE "rate_limit"."resetAt"
+      END
+    RETURNING "count", "resetAt"
+  `;
 
-    if (!existing || existing.resetAt <= now) {
-      const upserted = await tx.rateLimit.upsert({
-        where: { key },
-        create: { key, count: 1, resetAt: nextReset },
-        update: { count: 1, resetAt: nextReset },
-        select: { count: true, resetAt: true },
-      });
-      return {
-        allowed: true,
-        remaining: Math.max(0, limit - upserted.count),
-        resetAt: upserted.resetAt,
-      };
-    }
-
-    if (existing.count >= limit) {
-      return {
-        allowed: false,
-        remaining: 0,
-        resetAt: existing.resetAt,
-      };
-    }
-
-    const updated = await tx.rateLimit.update({
-      where: { key },
-      data: { count: { increment: 1 } },
-      select: { count: true, resetAt: true },
-    });
-
-    return {
-      allowed: true,
-      remaining: Math.max(0, limit - updated.count),
-      resetAt: updated.resetAt,
-    };
-  });
+  const row = rows[0];
+  const count = row?.count ?? 1;
+  const resetAt = row?.resetAt ?? nextReset;
 
   // Opportunistic expired-row cleanup so the rate_limit table stays compact.
   if (Math.random() < 0.03) {
@@ -69,5 +60,9 @@ export async function consumeRateLimit({
       .catch(() => {});
   }
 
-  return result;
+  return {
+    allowed: count <= safeLimit,
+    remaining: Math.max(0, safeLimit - count),
+    resetAt,
+  };
 }

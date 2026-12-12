@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getActiveSession, requireAdminAction } from "@/lib/auth/session";
+import { requireAdminAction, requireUnlockedAction } from "@/lib/auth/session";
 import prisma from "@/lib/database/dbClient";
+import { publicWallpaperWhere } from "@/lib/database/visibility";
 import { deleteManyFromS3, extractS3Key } from "@/lib/fileStorage";
 import { recordAdminAuditLog } from "@/lib/security/auditLog";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
@@ -50,23 +51,41 @@ export async function reviewWallpaper(input: unknown) {
     return { success: false as const, error: "NOTES_REQUIRED" as const };
   }
 
-  const wallpaper = await prisma.wallpaper.findUnique({
-    where: { id: wallpaperId },
-    include: { moderationQueue: true },
-  });
-  if (!wallpaper) {
-    return { success: false as const, error: "NOT_FOUND" as const };
-  }
-
   const reviewerId = authCheck.session.user.id;
   const now = new Date();
 
-  await prisma.$transaction([
-    prisma.wallpaper.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const existing = await tx.wallpaper.findUnique({
       where: { id: wallpaperId },
-      data: { isApproved: decision === "APPROVED" },
-    }),
-    prisma.moderationQueue.upsert({
+      select: {
+        id: true,
+        title: true,
+        moderationQueue: { select: { reviewNotes: true } },
+      },
+    });
+    if (!existing) {
+      return null;
+    }
+
+    await tx.wallpaper.update({
+      where: { id: wallpaperId },
+      data: {
+        isApproved: decision === "APPROVED",
+        hiddenByAdmin: false,
+        ...(decision === "REJECTED" ?
+          { featured: false, editorsPick: false }
+        : {}),
+      },
+    });
+
+    if (decision === "REJECTED") {
+      await tx.featuredPlacement.updateMany({
+        where: { wallpaperId, active: true },
+        data: { active: false },
+      });
+    }
+
+    await tx.moderationQueue.upsert({
       where: { wallpaperId },
       create: {
         wallpaperId,
@@ -79,20 +98,26 @@ export async function reviewWallpaper(input: unknown) {
         status: decision,
         reviewerId,
         reviewNotes: combineNotes(
-          wallpaper.moderationQueue?.reviewNotes ?? null,
+          existing.moderationQueue?.reviewNotes ?? null,
           reviewNotes,
         ),
         reviewedAt: now,
       },
-    }),
-  ]);
+    });
+
+    return existing;
+  });
+
+  if (!updated) {
+    return { success: false as const, error: "NOT_FOUND" as const };
+  }
 
   await recordAdminAuditLog({
     actorId: reviewerId,
     action: `MODERATION_${decision}`,
     targetType: "wallpaper",
     targetId: wallpaperId,
-    summary: `${decision === "APPROVED" ? "Approved" : "Rejected"} "${wallpaper.title}"`,
+    summary: `${decision === "APPROVED" ? "Approved" : "Rejected"} "${updated.title}"`,
     ...(reviewNotes.trim() ? { metadata: { notes: reviewNotes.trim() } } : {}),
   });
 
@@ -119,29 +144,48 @@ export async function bulkReviewWallpapers(input: unknown) {
     };
   }
 
-  const { wallpaperIds, decision, reviewNotes } = parsed.data;
+  const { wallpaperIds: rawWallpaperIds, decision, reviewNotes } = parsed.data;
+  const wallpaperIds = [...new Set(rawWallpaperIds)];
   if (decision === "REJECTED" && !reviewNotes.trim()) {
     return { success: false as const, error: "NOTES_REQUIRED" as const };
   }
 
   const reviewerId = authCheck.session.user.id;
   const now = new Date();
-  let updated = 0;
 
-  for (const wallpaperId of wallpaperIds) {
-    const wallpaper = await prisma.wallpaper.findUnique({
-      where: { id: wallpaperId },
-      include: { moderationQueue: true },
-    });
-    if (!wallpaper) {
-      continue;
-    }
-    await prisma.$transaction([
-      prisma.wallpaper.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    let count = 0;
+    for (const wallpaperId of wallpaperIds) {
+      const wallpaper = await tx.wallpaper.findUnique({
         where: { id: wallpaperId },
-        data: { isApproved: decision === "APPROVED" },
-      }),
-      prisma.moderationQueue.upsert({
+        select: {
+          id: true,
+          moderationQueue: { select: { reviewNotes: true } },
+        },
+      });
+      if (!wallpaper) {
+        continue;
+      }
+
+      await tx.wallpaper.update({
+        where: { id: wallpaperId },
+        data: {
+          isApproved: decision === "APPROVED",
+          hiddenByAdmin: false,
+          ...(decision === "REJECTED" ?
+            { featured: false, editorsPick: false }
+          : {}),
+        },
+      });
+
+      if (decision === "REJECTED") {
+        await tx.featuredPlacement.updateMany({
+          where: { wallpaperId, active: true },
+          data: { active: false },
+        });
+      }
+
+      await tx.moderationQueue.upsert({
         where: { wallpaperId },
         create: {
           wallpaperId,
@@ -159,10 +203,11 @@ export async function bulkReviewWallpapers(input: unknown) {
           ),
           reviewedAt: now,
         },
-      }),
-    ]);
-    updated += 1;
-  }
+      });
+      count += 1;
+    }
+    return count;
+  });
 
   await recordAdminAuditLog({
     actorId: reviewerId,
@@ -203,39 +248,50 @@ export async function setBan(input: unknown) {
   if (banned && !banReason.trim()) {
     return { success: false as const, error: "REASON_REQUIRED" as const };
   }
-
-  const target = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, role: true, email: true },
-  });
-  if (!target) {
-    return { success: false as const, error: "NOT_FOUND" as const };
-  }
-  if (banned && isPrimaryAdminEmail(target.email)) {
-    return { success: false as const, error: "PROTECTED_ADMIN" as const };
-  }
-  if (banned && target.role === "admin") {
-    return { success: false as const, error: "CANNOT_BAN_ADMIN" as const };
+  if (banned && banExpires && banExpires.getTime() <= Date.now()) {
+    return { success: false as const, error: "INVALID_EXPIRY" as const };
   }
 
-  await prisma.$transaction([
-    prisma.user.update({
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
+    const target = await tx.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true, email: true },
+    });
+    if (!target) {
+      return { error: "NOT_FOUND" as const };
+    }
+    if (banned && isPrimaryAdminEmail(target.email)) {
+      return { error: "PROTECTED_ADMIN" as const };
+    }
+    if (banned && target.role === "admin") {
+      return { error: "CANNOT_BAN_ADMIN" as const };
+    }
+
+    await tx.user.update({
       where: { id: userId },
       data: {
         banned,
         banReason: banned ? banReason.trim() : null,
         banExpires: banned ? (banExpires ?? null) : null,
       },
-    }),
-    ...(banned ? [prisma.session.deleteMany({ where: { userId } })] : []),
-  ]);
+    });
+    if (banned) {
+      await tx.session.deleteMany({ where: { userId } });
+    }
+    return { error: null, email: target.email };
+  });
+
+  if (outcome.error) {
+    return { success: false as const, error: outcome.error };
+  }
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,
     action: banned ? "USER_BAN" : "USER_UNBAN",
     targetType: "user",
     targetId: userId,
-    summary: `${banned ? "Banned" : "Unbanned"} ${target.email}`,
+    summary: `${banned ? "Banned" : "Unbanned"} ${outcome.email}`,
     ...(banned ? { metadata: { reason: banReason.trim() } } : {}),
   });
 
@@ -286,7 +342,16 @@ export async function resolveReport(input: unknown) {
       [
         prisma.wallpaper.update({
           where: { id: report.wallpaperId },
-          data: { isPublic: false },
+          data: {
+            isPublic: false,
+            hiddenByAdmin: true,
+            featured: false,
+            editorsPick: false,
+          },
+        }),
+        prisma.featuredPlacement.updateMany({
+          where: { wallpaperId: report.wallpaperId, active: true },
+          data: { active: false },
         }),
       ]
     : []),
@@ -337,17 +402,32 @@ export async function hardDeleteWallpaper(input: unknown) {
     return { success: false as const, error: "NOT_FOUND" as const };
   }
 
-  const keys = [
-    extractS3Key(wallpaper.originalUrl),
-    extractS3Key(wallpaper.thumb400Url),
-    extractS3Key(wallpaper.thumb800Url),
-    extractS3Key(wallpaper.thumb1920Url),
-  ].filter((key): key is string => Boolean(key));
+  const coverUrls = [
+    wallpaper.originalUrl,
+    wallpaper.thumb400Url,
+    wallpaper.thumb800Url,
+    wallpaper.thumb1920Url,
+  ].filter((value): value is string => Boolean(value));
+
+  await prisma.$transaction([
+    ...(coverUrls.length > 0 ?
+      [
+        prisma.collection.updateMany({
+          where: { coverUrl: { in: coverUrls } },
+          data: { coverUrl: null },
+        }),
+      ]
+    : []),
+    prisma.wallpaper.delete({ where: { id: wallpaper.id } }),
+  ]);
+
+  const keys = coverUrls
+    .map((url) => extractS3Key(url))
+    .filter((key): key is string => Boolean(key));
 
   if (keys.length > 0) {
     await deleteManyFromS3(keys);
   }
-  await prisma.wallpaper.delete({ where: { id: wallpaper.id } });
 
   await recordAdminAuditLog({
     actorId: authCheck.session.user.id,
@@ -365,10 +445,11 @@ export async function hardDeleteWallpaper(input: unknown) {
 }
 
 export async function createReport(input: unknown) {
-  const session = await getActiveSession();
-  if (!session?.user) {
-    return { success: false as const, error: "UNAUTHORIZED" as const };
+  const authCheck = await requireUnlockedAction();
+  if (!authCheck.authorized) {
+    return { success: false as const, error: authCheck.error };
   }
+  const { session } = authCheck;
 
   const rateCheck = await consumeRateLimit({
     key: `report:${session.user.id}`,
@@ -393,42 +474,53 @@ export async function createReport(input: unknown) {
     return { success: false as const, error: "DETAILS_REQUIRED" as const };
   }
 
-  const wallpaper = await prisma.wallpaper.findUnique({
-    where: { id: wallpaperId },
-    select: { id: true, uploaderId: true, isApproved: true, isPublic: true },
+  const wallpaper = await prisma.wallpaper.findFirst({
+    where: {
+      id: wallpaperId,
+      ...publicWallpaperWhere(),
+    },
+    select: { id: true, uploaderId: true },
   });
-  if (!wallpaper || !wallpaper.isApproved || !wallpaper.isPublic) {
+  if (!wallpaper) {
     return { success: false as const, error: "NOT_AVAILABLE" as const };
   }
   if (wallpaper.uploaderId === session.user.id) {
     return { success: false as const, error: "CANNOT_REPORT_OWN" as const };
   }
 
-  const existing = await prisma.report.findFirst({
-    where: {
-      wallpaperId,
-      reporterId: session.user.id,
-      status: "PENDING",
-    },
-    select: { id: true },
+  const reportOutcome = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "wallpaper" WHERE id = ${wallpaperId} FOR UPDATE`;
+    const existing = await tx.report.findFirst({
+      where: {
+        wallpaperId,
+        reporterId: session.user.id,
+        status: "PENDING",
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      return { duplicate: true as const, id: null };
+    }
+
+    const created = await tx.report.create({
+      data: {
+        wallpaperId,
+        reporterId: session.user.id,
+        reason,
+        details: details.trim() || null,
+        status: "PENDING",
+      },
+      select: { id: true },
+    });
+    return { duplicate: false as const, id: created.id };
   });
-  if (existing) {
+
+  if (reportOutcome.duplicate || !reportOutcome.id) {
     return { success: false as const, error: "ALREADY_REPORTED" as const };
   }
-
-  const report = await prisma.report.create({
-    data: {
-      wallpaperId,
-      reporterId: session.user.id,
-      reason,
-      details: details.trim() || null,
-      status: "PENDING",
-    },
-    select: { id: true },
-  });
 
   revalidatePath("/admin/moderation");
   revalidatePath("/admin/reports");
   revalidatePath("/dashboard");
-  return { success: true as const, data: { id: report.id } };
+  return { success: true as const, data: { id: reportOutcome.id } };
 }
